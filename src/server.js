@@ -11,8 +11,34 @@ const { resolveSchedule } = require("./schedule");
 const { createAuth, parseCookies } = require("./auth");
 
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
+const SEED_DIR = path.join(__dirname, "..", "data");
 const PORT = Number(process.env.PORT || 3780);
+const persist = require("./persist");
+
+function defaultDataDir() {
+  if (process.env.DATA_DIR) return process.env.DATA_DIR;
+  if (persist.published()) return path.join("/tmp", "pickuppoint-clock-data");
+  return SEED_DIR;
+}
+
+function prepareDataDir(dataDir) {
+  fs.mkdirSync(path.join(dataDir, "photos"), { recursive: true });
+  if (path.resolve(dataDir) === path.resolve(SEED_DIR)) return;
+  const seedStore = path.join(SEED_DIR, "store.json");
+  const destStore = path.join(dataDir, "store.json");
+  if (!fs.existsSync(destStore) && fs.existsSync(seedStore)) {
+    fs.copyFileSync(seedStore, destStore);
+  }
+  const seedPhotos = path.join(SEED_DIR, "photos");
+  if (!fs.existsSync(seedPhotos)) return;
+  for (const name of fs.readdirSync(seedPhotos)) {
+    const from = path.join(seedPhotos, name);
+    const to = path.join(dataDir, "photos", name);
+    if (fs.statSync(from).isFile() && persist.mimeFor(name) && !fs.existsSync(to)) {
+      fs.copyFileSync(from, to);
+    }
+  }
+}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -26,76 +52,147 @@ const MIME = {
   ".webp": "image/webp",
 };
 
-async function start(options = {}) {
-  const dataDir = options.dataDir || DATA_DIR;
+async function createApp(options = {}) {
+  const dataDir = options.dataDir || defaultDataDir();
+  prepareDataDir(dataDir);
   const store = await createStore(dataDir);
   const auth = createAuth(dataDir, {
     credentialsFile: options.credentialsFile,
     authJson: options.authJson,
     authRequired: options.authRequired,
   });
-  const port = options.port == null ? PORT : options.port;
+  return { store, auth, dataDir };
+}
 
-  const server = http.createServer(async (req, res) => {
-    try {
-      const url = new URL(req.url, "http://127.0.0.1");
-      const session = auth.readSession(parseCookies(req.headers.cookie).spc_session);
-
-      if (req.method === "GET" && url.pathname === "/api/health") {
-        return json(res, 200, { ok: true });
-      }
-      if (req.method === "GET" && url.pathname === "/api/session") {
-        return json(res, 200, { session: auth.publicSession(session) });
-      }
-      if (req.method === "POST" && url.pathname === "/api/login") {
-        const body = await readBody(req);
-        return login(auth, req, res, body);
-      }
-      if (req.method === "POST" && url.pathname === "/api/logout") {
-        auth.logout(parseCookies(req.headers.cookie).spc_session);
-        return json(res, 200, { ok: true }, [clearCookie()]);
-      }
-      if (req.method === "GET" && url.pathname === "/api/state") {
-        if (!session) return deny(res, 401, "請先登入");
-        await ensureClockDay(store);
-        return json(res, 200, stateFor(store, session));
-      }
-      if (req.method === "GET" && url.pathname === "/demo-photo.svg") {
-        if (!session) return deny(res, 401, "請先登入");
-        if (!canSeeDemoPhoto(session, url.searchParams.get("line") || "")) {
-          return deny(res, 403, "唔可以睇其他舖頭嘅相");
-        }
-        return svg(res, demoSvg(url.searchParams.get("line") || "示範", url.searchParams.get("name") || "示範"));
-      }
-      if (req.method === "GET" && url.pathname.startsWith("/photos/")) {
-        if (!session) return deny(res, 401, "請先登入");
-        return sendPhoto(store, res, url.pathname, session);
-      }
-      if (req.method === "POST" && url.pathname.startsWith("/api/")) {
-        if (!session) return deny(res, 401, "請先登入");
-        const body = await readBody(req);
-        const result = await handlePost(store, url.pathname, body, session);
-        return json(res, 200, result);
-      }
-      if (req.method === "GET" && url.pathname.startsWith("/manage/")) {
-        const secret = decodeURIComponent(url.pathname.slice("/manage/".length).split("/")[0] || "");
-        if (!auth.ownerPathOk(secret)) return deny(res, 404, "搵唔到頁面");
-        return sendStatic(res, "/index.html");
-      }
-      if (req.method === "GET") return sendStatic(res, url.pathname);
-      json(res, 405, { error: "唔支援呢個動作" });
-    } catch (error) {
-      const status = error.status || 400;
-      json(res, status, { error: error.message || "試用版出錯" });
+async function handle(app, req, res) {
+  const { store, auth } = app;
+  try {
+    const url = new URL(req.url, "http://127.0.0.1");
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/app.js" || url.pathname === "/styles.css")) {
+      return sendStatic(res, url.pathname === "/" ? "/index.html" : url.pathname);
     }
-  });
+    const session = await auth.readSession(parseCookies(req.headers.cookie).spc_session);
 
+    if (req.method === "GET" && url.pathname === "/api/health") {
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === "GET" && url.pathname === "/api/session") {
+      return json(res, 200, { session: auth.publicSession(session) });
+    }
+    if (req.method === "POST" && url.pathname === "/api/login") {
+      const body = await readBody(req);
+      return login(auth, req, res, body);
+    }
+    if (req.method === "POST" && url.pathname === "/api/logout") {
+      await auth.logout(parseCookies(req.headers.cookie).spc_session);
+      return json(res, 200, { ok: true }, [clearCookie()]);
+    }
+    if (req.method === "GET" && url.pathname === "/api/state") {
+      if (!session) return deny(res, 401, "請先登入");
+      await ensureClockDay(store);
+      return json(res, 200, stateFor(store, session));
+    }
+    if (req.method === "GET" && url.pathname === "/demo-photo.svg") {
+      if (!session) return deny(res, 401, "請先登入");
+      if (!canSeeDemoPhoto(session, url.searchParams.get("line") || "")) {
+        return deny(res, 403, "唔可以睇其他舖頭嘅相");
+      }
+      return svg(res, demoSvg(url.searchParams.get("line") || "示範", url.searchParams.get("name") || "示範"));
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/photos/")) {
+      if (!session) return deny(res, 401, "請先登入");
+      return sendPhoto(store, res, url.pathname, session);
+    }
+    if (req.method === "POST" && url.pathname.startsWith("/api/")) {
+      if (!session) return deny(res, 401, "請先登入");
+      const body = await readBody(req);
+      const result = await handlePost(store, url.pathname, body, session);
+      return json(res, 200, result);
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/manage/")) {
+      const secret = decodeURIComponent(url.pathname.slice("/manage/".length).split("/")[0] || "");
+      if (!auth.ownerPathOk(secret)) return deny(res, 404, "搵唔到頁面");
+      return sendStatic(res, "/index.html");
+    }
+    if (req.method === "GET") return sendStatic(res, url.pathname);
+    json(res, 405, { error: "唔支援呢個動作" });
+  } catch (error) {
+    const status = error.status || 400;
+    json(res, status, { error: error.message || "試用版出錯" });
+  }
+}
+
+let publishedApp = null;
+
+async function getApp(options = {}) {
+  if (options.dataDir || options.authJson || options.authRequired || options.credentialsFile) {
+    return createApp(options);
+  }
+  if (!publishedApp) publishedApp = createApp(options);
+  return publishedApp;
+}
+
+async function start(options = {}) {
+  const app = await createApp(options);
+  const port = options.port == null ? PORT : options.port;
+  const server = http.createServer((req, res) => handle(app, req, res));
   return new Promise((resolve) => {
     server.listen(port, "0.0.0.0", () => {
       const address = server.address();
-      resolve({ server, port: address.port, store, auth });
+      resolve({ server, port: address.port, store: app.store, auth: app.auth });
     });
   });
+}
+
+function serveLoginPage(res) {
+  return sendStatic(res, "/index.html");
+}
+
+async function handler(req, res) {
+  try {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
+      return serveLoginPage(res);
+    }
+    const app = await getApp();
+    return handle(app, req, res);
+  } catch (error) {
+    try {
+      const url = new URL(req.url || "/", "http://127.0.0.1");
+      if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/app.js" || url.pathname === "/styles.css")) {
+        return sendStatic(res, url.pathname === "/" ? "/index.html" : url.pathname);
+      }
+    } catch {
+      // fall through
+    }
+    json(res, 500, { error: "試用版出錯" });
+  }
+}
+
+async function handleWeb(request) {
+  const url = new URL(request.url);
+  const body = request.method === "GET" || request.method === "HEAD" ? undefined : Buffer.from(await request.arrayBuffer());
+  const req = require("stream").Readable.from(body ? [body] : []);
+  req.method = request.method;
+  req.url = url.pathname + url.search;
+  req.headers = Object.fromEntries(request.headers.entries());
+  const chunks = [];
+  let status = 200;
+  let headers = {};
+  const res = {
+    writeHead(code, hdrs) {
+      status = code;
+      headers = hdrs || {};
+    },
+    write(chunk) {
+      if (chunk) chunks.push(Buffer.from(chunk));
+    },
+    end(chunk) {
+      if (chunk) chunks.push(Buffer.from(chunk));
+    },
+  };
+  await handler(req, res);
+  return new Response(Buffer.concat(chunks), { status, headers });
 }
 
 const OWNER_ACTIONS = new Set([
@@ -118,12 +215,12 @@ const HOURS_PHOTO_SLOTS = {
   "door-hours": "門口營業時間相",
 };
 
-function login(auth, req, res, body) {
+async function login(auth, req, res, body) {
   const portal = body.portal === "owner" ? "owner" : "shop";
   const token =
     portal === "owner"
-      ? auth.loginOwner(body.username, body.password, body.pathSecret)
-      : auth.loginShop(body.username, body.password);
+      ? await auth.loginOwner(body.username, body.password, body.pathSecret)
+      : await auth.loginShop(body.username, body.password);
   if (!token) return deny(res, 401, "帳號或密碼唔啱");
   const session = auth.readSession(token);
   return json(res, 200, { ok: true, session: auth.publicSession(session) }, [sessionCookie(token, req)]);
@@ -823,7 +920,7 @@ function sendPhoto(storeApi, res, pathname, session) {
   }
   const ext = path.extname(file).toLowerCase();
   res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream", "Cache-Control": "no-store" });
-  fs.createReadStream(file).pipe(res);
+  res.end(fs.readFileSync(file));
 }
 
 function sendStatic(res, pathname) {
@@ -838,7 +935,7 @@ function sendStatic(res, pathname) {
     "Content-Type": MIME[ext] || "application/octet-stream",
     "Cache-Control": "no-store",
   });
-  fs.createReadStream(file).pipe(res);
+  res.end(fs.readFileSync(file));
 }
 
 function readBody(req) {
@@ -931,4 +1028,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start };
+module.exports = Object.assign(handler, { start, handleWeb, createApp, getApp });

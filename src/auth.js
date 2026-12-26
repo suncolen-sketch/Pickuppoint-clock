@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { LINES, lineTitle } = require("./lines");
+const persist = require("./persist");
 
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -211,7 +212,7 @@ function createAuth(dataDir, options = {}) {
     return data.shops.find((shop) => shop.username === name) || null;
   }
 
-  function loginShop(username, password) {
+  async function loginShop(username, password) {
     if (data.locked) return null;
     const shop = findShop(username);
     if (!shop || !verifyPassword(password, shop)) return null;
@@ -225,7 +226,7 @@ function createAuth(dataDir, options = {}) {
     });
   }
 
-  function loginOwner(username, password, pathSecret) {
+  async function loginOwner(username, password, pathSecret) {
     if (data.locked) return null;
     if (!safeEqual(pathSecret, data.owner.pathSecret)) return null;
     if (String(username || "").trim() !== data.owner.username) return null;
@@ -243,25 +244,37 @@ function createAuth(dataDir, options = {}) {
     return safeEqual(secret, data.owner.pathSecret);
   }
 
-  function issue(session) {
+  async function issue(session) {
     const token = crypto.randomBytes(24).toString("hex");
-    sessions.set(token, { ...session, expires: Date.now() + SESSION_MS });
+    const stored = { ...session, expires: Date.now() + SESSION_MS };
+    sessions.set(token, stored);
+    await persist.saveSession(token, stored, stored.expires);
     return token;
   }
 
-  function readSession(token) {
+  async function readSession(token) {
     if (!token) return null;
-    const session = sessions.get(token);
+    let session = sessions.get(token);
+    if (!session && persist.enabled()) {
+      const row = await persist.loadSession(token);
+      if (row) {
+        session = row.payload;
+        sessions.set(token, session);
+      }
+    }
     if (!session) return null;
     if (session.expires < Date.now()) {
       sessions.delete(token);
+      await persist.deleteSession(token);
       return null;
     }
     return session;
   }
 
-  function logout(token) {
-    if (token) sessions.delete(token);
+  async function logout(token) {
+    if (!token) return;
+    sessions.delete(token);
+    await persist.deleteSession(token);
   }
 
   function publicSession(session) {

@@ -1,17 +1,23 @@
 const fs = require("fs");
 const path = require("path");
 
-const databaseUrl = (process.env.DATABASE_URL || "").trim();
-const published = (process.env.CURSOR_APP_ID || "").trim() !== "";
-
 let pool = null;
+let poolUrl = "";
+
+function databaseUrl() {
+  return (process.env.DATABASE_URL || "").trim();
+}
+
+function published() {
+  return (process.env.CURSOR_APP_ID || "").trim() !== "";
+}
 
 function enabled() {
-  return databaseUrl !== "";
+  return databaseUrl() !== "";
 }
 
 function assertReady() {
-  if (published && databaseUrl === "") {
+  if (published() && databaseUrl() === "") {
     throw new Error("DATABASE_URL is not set: declare the database in cursor-app.json and publish again");
   }
 }
@@ -19,9 +25,11 @@ function assertReady() {
 async function getPool() {
   assertReady();
   if (!enabled()) return null;
-  if (!pool) {
+  const url = databaseUrl();
+  if (!pool || poolUrl !== url) {
     const pg = require("pg");
-    pool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    pool = new pg.Pool({ connectionString: url, max: 5 });
+    poolUrl = url;
   }
   return pool;
 }
@@ -48,6 +56,13 @@ async function ensureSchema() {
       mime text not null,
       bytes bytea not null,
       updated_at timestamptz not null default now()
+    )
+  `);
+  await query(`
+    create table if not exists clock_sessions (
+      token text primary key,
+      payload jsonb not null,
+      expires_at bigint not null
     )
   `);
 }
@@ -85,6 +100,30 @@ async function loadPhotos() {
   if (!enabled()) return [];
   await ensureSchema();
   return query("select name, mime, bytes from clock_photos");
+}
+
+async function saveSession(token, payload, expiresAt) {
+  if (!enabled()) return;
+  await ensureSchema();
+  await query(
+    `insert into clock_sessions (token, payload, expires_at)
+     values ($1, $2::jsonb, $3)
+     on conflict (token) do update set payload = excluded.payload, expires_at = excluded.expires_at`,
+    [token, JSON.stringify(payload), expiresAt]
+  );
+}
+
+async function loadSession(token) {
+  if (!enabled() || !token) return null;
+  await ensureSchema();
+  const rows = await query("select payload, expires_at from clock_sessions where token = $1", [token]);
+  return rows[0] || null;
+}
+
+async function deleteSession(token) {
+  if (!enabled() || !token) return;
+  await ensureSchema();
+  await query("delete from clock_sessions where token = $1", [token]);
 }
 
 function mimeFor(name) {
@@ -130,12 +169,16 @@ async function restoreOrSeed(dataDir) {
 
 module.exports = {
   enabled,
+  published,
   assertReady,
   ensureSchema,
   loadStore,
   saveStore,
   savePhoto,
   loadPhotos,
+  saveSession,
+  loadSession,
+  deleteSession,
   restoreOrSeed,
   mimeFor,
 };
