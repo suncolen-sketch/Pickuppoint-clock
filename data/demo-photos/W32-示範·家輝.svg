@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="640" viewBox="0 0 480 640">
+  <rect width="480" height="640" fill="hsl(84 28% 28%)"/>
+  <rect x="36" y="48" width="408" height="64" rx="12" fill="hsl(84 40% 92%)"/>
+  <text x="240" y="90" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="28" fill="#1c1915">示範資料 · 唔係真打卡相</text>
+  <circle cx="240" cy="280" r="78" fill="hsl(84 35% 78%)"/>
+  <text x="240" y="292" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="32" fill="#1c1915">示範·家輝</text>
+  <text x="240" y="430" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="28" fill="#f6f1e6">W32</text>
+  <text x="240" y="560" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="22" fill="#f6f1e6">試用版示範相</text>
+</svg>

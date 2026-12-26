@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.DS_Store
+.pglite/
+.env
+data/auth.json
+login-credentials.txt

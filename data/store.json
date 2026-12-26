@@ -1,0 +1,200 @@
+{
+  "revision": 20,
+  "demoDate": "2026-12-11",
+  "clock": {
+    "mode": "real",
+    "iso": "2026-12-11T05:50:00.000Z"
+  },
+  "staffProfiles": [
+    {
+      "id": "profile-w32-amy",
+      "demo": true,
+      "lineId": "w32-pickup",
+      "name": "Amy",
+      "start": "12:00",
+      "end": "16:30",
+      "note": "W32 自提 Amy 出糧例外：每日 12:00–16:30，計 4.5 個鐘；就算提早收工都照計 4.5 鐘。遲到警示用呢個上班時間 12:00，唔用全線出糧鐘數。收工遲過關門唔當遲到。"
+    }
+  ],
+  "roster": [],
+  "records": [
+    {
+      "id": "51de1481-e33b-4f0a-bd94-8c233aa5ccd1",
+      "demo": false,
+      "lineId": "r86",
+      "staffName": "test",
+      "type": "in",
+      "at": "2026-12-11T05:50:00.000Z",
+      "photo": null,
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "c1629966-6a71-4017-89ce-4fd9c9828c7e",
+      "demo": false,
+      "lineId": "r86",
+      "staffName": "Testsun",
+      "type": "in",
+      "at": "2026-12-11T05:50:00.000Z",
+      "photo": null,
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "ab306ef8-ebba-4511-8c78-19ee0cc137e4",
+      "demo": false,
+      "lineId": "r86",
+      "staffName": "Testsun",
+      "type": "in",
+      "at": "2026-12-11T05:50:00.000Z",
+      "photo": null,
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "b9f3634a-c791-4084-bc72-31f616c051df",
+      "demo": false,
+      "lineId": "r86",
+      "staffName": "Testsun",
+      "type": "delivery",
+      "at": "2026-12-11T05:50:00.000Z",
+      "photo": "/photos/6f2ee15a-e553-4daf-bd09-1360b561525f.jpg",
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "9319d72f-e4f2-4de1-824f-6798d34db9ae",
+      "demo": false,
+      "lineId": "r86",
+      "staffName": "Testsun",
+      "type": "delivery",
+      "at": "2026-12-11T05:50:00.000Z",
+      "photo": "/photos/b9d65c7c-a96b-4c93-9981-66c3c97c3f7a.jpg",
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "f1877314-f073-498a-ab61-49a4ca6a6a57",
+      "demo": false,
+      "lineId": "r73",
+      "staffName": "Jackson",
+      "type": "in",
+      "at": "2026-12-26T06:50:34.701Z",
+      "photo": null,
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "3920fcc0-fd6c-4849-86c6-85d6c4f9d825",
+      "demo": false,
+      "lineId": "r73",
+      "staffName": "Jackson",
+      "type": "delivery",
+      "at": "2026-12-26T06:52:51.111Z",
+      "photo": "/photos/6e7a1bf6-d604-4aa2-bb07-09e790e1fe50.jpg",
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "ce966c28-a8ac-4f73-a237-84dbb7b030e0",
+      "demo": false,
+      "lineId": "d69",
+      "staffName": "CANDY",
+      "type": "in",
+      "at": "2026-12-26T07:01:29.773Z",
+      "photo": null,
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "9481ce4c-acc6-4ba9-bf2f-c212095b70a0",
+      "demo": false,
+      "lineId": "d69",
+      "staffName": "Candy",
+      "type": "in",
+      "at": "2026-12-26T07:03:44.031Z",
+      "photo": null,
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    },
+    {
+      "id": "9037cd64-e60f-47e6-9641-95a57fa74a71",
+      "demo": false,
+      "lineId": "federal",
+      "staffName": "Iris",
+      "type": "in",
+      "at": "2026-12-26T08:47:27.841Z",
+      "photo": null,
+      "note": "",
+      "voided": false,
+      "voidReason": null,
+      "voidedAt": null,
+      "correctsId": null,
+      "items": null
+    }
+  ],
+  "exemptions": [
+    {
+      "id": "demo-2026-12-11-ex-q66",
+      "demo": true,
+      "date": "2026-12-11",
+      "lineId": "q66",
+      "staffName": "示範·筠",
+      "at": "2026-12-11T04:30:00.000Z",
+      "note": "老闆口頭豁免。遲到 22 分鐘照記，系統冇自動豁免。"
+    }
+  ],
+  "confirmations": [
+    {
+      "id": "demo-2026-12-11-ok-r86",
+      "demo": true,
+      "date": "2026-12-11",
+      "lineId": "r86",
+      "staffName": "示範·阿明",
+      "at": "2026-12-11T05:30:00.000Z",
+      "note": ""
+    }
+  ],
+  "seededDates": [
+    "2026-12-11",
+    "2026-12-25",
+    "2026-12-26"
+  ],
+  "hoursPhotos": []
+}
