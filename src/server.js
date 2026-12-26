@@ -1,6 +1,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const express = require("express");
 const { randomUUID } = require("crypto");
 const { getLine, lineTitle } = require("./lines");
 const { evaluate } = require("./evaluate");
@@ -132,8 +133,12 @@ async function getApp(options = {}) {
   return publishedApp;
 }
 
+const expressApp = express();
+expressApp.use((req, res) => handler(req, res));
+
 async function start(options = {}) {
   const app = await createApp(options);
+  publishedApp = Promise.resolve(app);
   const port = options.port == null ? PORT : options.port;
   const server = http.createServer((req, res) => handle(app, req, res));
   return new Promise((resolve) => {
@@ -1018,14 +1023,16 @@ function escapeXml(value) {
 }
 
 if (require.main === module) {
-  start().then(({ port }) => {
+  const port = PORT;
+  expressApp.listen(port, "0.0.0.0", () => {
     console.log(`自提點打卡試用版 http://127.0.0.1:${port}`);
     console.log("舖頭要登入。老闆管理連結同密碼唔好傳出去。");
     console.log("試用版唔會通知任何舖頭，亦唔會改現有 WhatsApp 打卡。");
-  }).catch((error) => {
-    console.error(error.message || error);
-    process.exit(1);
   });
 }
 
-module.exports = Object.assign(handler, { start, handleWeb, createApp, getApp });
+module.exports = expressApp;
+module.exports.start = start;
+module.exports.handleWeb = handleWeb;
+module.exports.createApp = createApp;
+module.exports.getApp = getApp;
