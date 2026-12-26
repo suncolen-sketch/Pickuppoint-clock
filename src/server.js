@@ -119,7 +119,7 @@ async function handle(app, req, res) {
     json(res, 405, { error: "唔支援呢個動作" });
   } catch (error) {
     const status = error.status || 400;
-    json(res, status, { error: error.message || "試用版出錯" });
+    json(res, status, { error: error.message || "出錯" });
   }
 }
 
@@ -170,7 +170,7 @@ async function handler(req, res) {
     } catch {
       // fall through
     }
-    json(res, 500, { error: "試用版出錯" });
+    json(res, 500, { error: "出錯" });
   }
 }
 
@@ -863,8 +863,8 @@ function setProfile(data, body) {
 function mustActiveLine(id) {
   const line = getLine(id);
   if (!line) throw new Error("搵唔到呢條線");
-  if (line.group === "paused" && !line.trialOpen) throw new Error(`${lineTitle(line)} 暫停跟，試用版唔收打卡`);
-  if (line.group === "unknown") throw new Error(`${lineTitle(line)} 時間未知，監察關閉，試用版唔當打卡線`);
+  if (line.group === "paused" && !line.trialOpen) throw new Error(`${lineTitle(line)} 暫停跟，唔收打卡`);
+  if (line.group === "unknown") throw new Error(`${lineTitle(line)} 時間未知，監察關閉，唔當打卡線`);
   return line;
 }
 
@@ -1014,7 +1014,7 @@ function demoSvg(line, name) {
   <circle cx="240" cy="280" r="78" fill="hsl(${hue} 35% 78%)"/>
   <text x="240" y="292" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="32" fill="#1c1915">${safeName}</text>
   <text x="240" y="430" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="28" fill="#f6f1e6">${safeLine}</text>
-  <text x="240" y="560" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="22" fill="#f6f1e6">試用版示範相</text>
+  <text x="240" y="560" text-anchor="middle" font-family="PingFang HK, Noto Sans CJK TC, WenQuanYi Micro Hei, sans-serif" font-size="22" fill="#f6f1e6">示範相</text>
 </svg>`;
 }
 

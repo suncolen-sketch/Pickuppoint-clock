@@ -161,17 +161,19 @@ function loginScreen() {
     owner
       ? "呢條係老闆專用管理連結。要用老闆帳號同密碼，舖頭密碼入唔到。"
       : "每間舖用自己嘅帳號登入，只可以為自己舖頭打卡。"
-  }</p><label class="field">帳號<input data-bind="login-user" value="${esc(draft.loginUser)}" autocomplete="username"></label><label class="field">密碼<input data-bind="login-pass" type="password" value="${esc(draft.loginPass)}" autocomplete="current-password"></label><button class="primary" data-action="login">登入</button><p class="hint">試用版未公開。唔會通知舖頭，亦唔會改 WhatsApp 打卡。</p></section>`;
+  }</p><label class="field">帳號<input data-bind="login-user" value="${esc(draft.loginUser)}" autocomplete="username"></label><label class="field">密碼<input data-bind="login-pass" type="password" value="${esc(draft.loginPass)}" autocomplete="current-password"></label><button class="primary" data-action="login">登入</button><p class="hint">而家已經係實際用得。</p></section>`;
 }
 
 function header() {
   const alerts = state && isOwnerSession() ? state.notifications.active.length : 0;
-  const who = session && session.label ? ` · ${esc(session.label)}` : "";
-  const sub = isShopSession() ? "只可以為自己舖頭打卡" : "舖頭電話同上班相 · 老闆看板";
+  const who = session && session.label ? esc(session.label) : "";
+  const sub = isShopSession() ? `<p>只可以為自己舖頭打卡</p>` : "";
+  const badgeBits = [];
+  if (who) badgeBits.push(who);
+  if (alerts) badgeBits.push(`${alerts} 個警示`);
+  const badge = badgeBits.length ? `<span class="badge">${badgeBits.join(" · ")}</span>` : "";
   const logout = session ? `<button class="tiny" data-action="logout">登出</button>` : "";
-  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1><p>${sub}</p></button><span class="badge">試用版${who}${
-    alerts ? ` · ${alerts} 個警示` : ""
-  }</span>${logout}</div><div class="ribbon">唔會通知任何舖頭，亦唔會改現有 WhatsApp 打卡。唔用 GPS。系統未見唔等於缺卡。</div></header>`;
+  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div></header>`;
 }
 
 function body() {
@@ -183,7 +185,7 @@ function body() {
 }
 
 function home() {
-  return `<section class="home-card"><p class="kicker">SUN 自己試</p><h2>試用版打卡</h2><p class="hint">一部電話可以轉舖頭畫面同老闆看板。示範資料會標明，重置就返去原點。紀錄存在試用伺服器，重新載入唔會冇。</p><div class="split" style="margin-top:12px"><button class="primary" data-action="go" data-view="shop">舖頭電話</button><button class="ghost" data-action="go" data-view="board">老闆看板</button></div></section>
+  return `<section class="home-card"><p class="kicker">SUN 自己試</p><h2>打卡</h2><p class="hint">一部電話可以轉舖頭畫面同老闆看板。示範資料會標明，重置就返去原點。紀錄存在試用伺服器，重新載入唔會冇。</p><div class="split" style="margin-top:12px"><button class="primary" data-action="go" data-view="shop">舖頭電話</button><button class="ghost" data-action="go" data-view="board">老闆看板</button></div></section>
   <section class="panel pad"><h3>第一階段</h3><p class="hint">上班唔使影相、正式落班同提早交接分開、盤庫、開舖未見打卡就預警。上架完成一定要影相。遲到照記，只有老闆先可以標已豁免。</p></section>`;
 }
 
@@ -196,7 +198,7 @@ function clockBar(compact) {
 }
 
 function clockMore() {
-  return `<div class="more"><p>跳時間只影響試用版個鐘，方便睇開舖、+5、+15。見到返工就停新警示，遲到分鐘照記。收工遲過關門唔當遲到。時間未知同休息日唔出警示。</p>
+  return `<div class="more"><p>跳時間只影響個鐘，方便睇開舖、+5、+15。見到返工就停新警示，遲到分鐘照記。收工遲過關門唔當遲到。時間未知同休息日唔出警示。</p>
     <div class="row"><button class="tiny" data-action="jump-time" data-time="14:00">今日 14:00</button><button class="tiny" data-action="jump-time" data-time="14:05">今日 14:05</button><button class="tiny" data-action="jump-time" data-time="14:15">今日 14:15</button><button class="tiny" data-action="jump-time" data-time="15:05">今日 15:05</button></div>
     <div class="row" style="margin-top:8px"><button class="tiny" data-action="preset" data-preset="sunday" data-time="14:55">星期日 14:55</button><button class="tiny" data-action="preset" data-preset="sunday" data-time="15:00">星期日 15:00</button><button class="tiny" data-action="preset" data-preset="sunday" data-time="15:05">星期日 15:05</button><button class="tiny" data-action="preset" data-preset="sunday" data-time="15:15">星期日 15:15</button></div>
     <div class="row" style="margin-top:8px"><button class="tiny" data-action="preset" data-preset="holiday" data-time="13:50">假期 7月1日</button><button class="tiny" data-action="preset" data-preset="real">真實時間</button><button class="tiny" data-action="preset" data-preset="demo">返示範鐘</button><button class="tiny warn" data-action="reset">重置示範</button></div>
@@ -324,7 +326,7 @@ function stockForm() {
       (row, index) => `<div class="grid-2"><input data-bind="stock" data-index="${index}" data-key="name" value="${esc(row.name)}" placeholder="貨品"><input data-bind="stock" data-index="${index}" data-key="qty" value="${esc(row.qty)}" inputmode="decimal" placeholder="數量"><input data-bind="stock" data-index="${index}" data-key="unit" value="${esc(row.unit)}" placeholder="單位"><button class="tiny" data-action="remove-stock" data-index="${index}" type="button">刪</button></div>`
     )
     .join("");
-  return `<p class="kicker">盤庫</p><p class="hint">同打卡分開。貨品名單未定，試用版自由填。</p>${rows}<button class="tiny" data-action="add-stock" type="button">加一行</button><label class="field">盤庫備註<input data-bind="stock-note" value="${esc(draft.stockNote)}"></label><button class="ghost" data-action="submit-stock">提交盤庫</button>`;
+  return `<p class="kicker">盤庫</p><p class="hint">同打卡分開。貨品名單未定，自由填。</p>${rows}<button class="tiny" data-action="add-stock" type="button">加一行</button><label class="field">盤庫備註<input data-bind="stock-note" value="${esc(draft.stockNote)}"></label><button class="ghost" data-action="submit-stock">提交盤庫</button>`;
 }
 
 
@@ -408,7 +410,7 @@ function shelfReview(lines) {
       notice += `<p class="hint">而家要交相嘅舖頭都已經核對齊。</p>`;
     }
   } else if (missing.length) {
-    notice = `<p><strong>三點核對：未交齊</strong></p><ul>${missing.map(item).join("")}</ul><p class="hint">要通知 Alice 喺 WhatsApp 叫以上舖頭補相。試用版未發出，亦未聯絡 Alice 同舖頭。</p>`;
+    notice = `<p><strong>三點核對：未交齊</strong></p><ul>${missing.map(item).join("")}</ul><p class="hint">要通知 Alice 喺 WhatsApp 叫以上舖頭補相。未發出，亦未聯絡 Alice 同舖頭。</p>`;
   } else {
     notice = `<p class="hint">三點核對：要交相嘅舖頭都已交齊，唔使通知 Alice。</p>`;
   }
@@ -451,7 +453,7 @@ function closingReview(lines) {
       if (afterClose.length) {
         notice += `<p class="hint">已經過咗關門，準備只報 Sun 私人對話，唔出舖群。涉及：${afterClose.map((line) => esc(line.title)).join("、")}。</p>`;
       }
-      notice += `<p class="hint">試用版冇發出任何 WhatsApp，亦冇通知舖頭、Alice 或者同事。</p>`;
+      notice += `<p class="hint">冇發出任何 WhatsApp，亦冇通知舖頭、Alice 或者同事。</p>`;
     } else {
       notice += `<p class="hint">已到關門前 25 分鐘嘅舖頭，菜鳥盤庫相都達標。</p>`;
     }
@@ -578,7 +580,7 @@ function rosterRows(lineId) {
 }
 
 function openQuestions() {
-  return `<details class="panel pad"><summary>試用版假設，等 Sun 確認</summary><ul class="hint"><li>公眾假期「照常」而家跟星期一至六，唔跟星期日。</li><li>星期六跟星期一至六。星期日用星期日時間，唔當公眾假期。</li><li>有今日當值先按每個人嘅上班時間警示；冇名單就按開門，見到任何人打卡就停。</li><li>老闆豁免之後唔再發新警示。遲到分鐘仍然留低。</li><li>落班試用版唔使影相。盤庫係自由填貨品同數量。</li><li>葵芳美芳同時有 R82（有時間）同另一條時間未知，請確認係唔係同一間。</li><li>KO44 屯門只係出糧提過，冇當打卡線。</li><li>方案寫福來邸，Alice 寫福來邨，試用版用福來邨。</li></ul></details>`;
+  return `<details class="panel pad"><summary>假設，等 Sun 確認</summary><ul class="hint"><li>公眾假期「照常」而家跟星期一至六，唔跟星期日。</li><li>星期六跟星期一至六。星期日用星期日時間，唔當公眾假期。</li><li>有今日當值先按每個人嘅上班時間警示；冇名單就按開門，見到任何人打卡就停。</li><li>老闆豁免之後唔再發新警示。遲到分鐘仍然留低。</li><li>落班唔使影相。盤庫係自由填貨品同數量。</li><li>葵芳美芳同時有 R82（有時間）同另一條時間未知，請確認係唔係同一間。</li><li>KO44 屯門只係出糧提過，冇當打卡線。</li><li>方案寫福來邸，Alice 寫福來邨，用福來邨。</li></ul></details>`;
 }
 
 function nav() {
