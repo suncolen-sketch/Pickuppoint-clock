@@ -516,6 +516,32 @@ function taskLight(done, overdue) {
   return "yellow";
 }
 
+function hoursPhotoMonth(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit" }).slice(0, 7);
+}
+
+function hoursPhotosDone(line) {
+  const saved = line.hoursPhotos || {};
+  const month = String((state.clock && state.clock.date) || "").slice(0, 7);
+  const uploaded = (slot) => {
+    const row = saved[slot];
+    return !!(row && row.photo && hoursPhotoMonth(row.at) === month);
+  };
+  const title = `${line.title || ""} ${line.name || ""}`;
+  const pddOnly = title.includes("拼多多") && !title.includes("菜鳥");
+  const cainiaoOnly = title.includes("菜鳥") && !title.includes("拼多多");
+  const pddStarted = uploaded("pdd-wechat") || uploaded("pdd-platform");
+  const cainiaoStarted = uploaded("cainiao-dingtalk") || uploaded("cainiao-platform");
+  const needPdd = pddOnly || (!cainiaoOnly && (pddStarted || !cainiaoStarted));
+  const needCainiao = cainiaoOnly || (!pddOnly && (cainiaoStarted || !pddStarted));
+  if (!uploaded("door-hours")) return false;
+  if (needPdd && (!uploaded("pdd-wechat") || !uploaded("pdd-platform"))) return false;
+  if (needCainiao && (!uploaded("cainiao-dingtalk") || !uploaded("cainiao-platform"))) return false;
+  return true;
+}
+
 function shopTasks(line) {
   const now = (state.clock && state.clock.time) || "";
   const schedule = line.schedule || {};
@@ -536,7 +562,12 @@ function shopTasks(line) {
   const officialOut = history.some((row) => row.type === "out" && !row.voided) || (line.people || []).some((person) => person.clockOut && person.clockOut.kind === "official");
   const closeOutOverdue = open && schedule.close && now >= schedule.close && !officialOut;
 
+  const hoursDone = hoursPhotosDone(line);
+  const day = Number(String((state.clock && state.clock.date) || "").slice(8, 10));
+  const hoursOverdue = day >= 20 && !hoursDone;
+
   return [
+    { name: "營業時間更改", color: taskLight(hoursDone, hoursOverdue) },
     { name: "打卡", color: taskLight(clockedIn, clockInOverdue) },
     { name: "三點前上相", color: taskLight(shelfDone, shelfOverdue) },
     { name: "收工前上相", color: taskLight(closePhotoDone, closePhotoOverdue) },
