@@ -1,0 +1,49 @@
+{
+  "revision": 20,
+  "demoDate": "2026-12-11",
+  "clock": {
+    "mode": "real",
+    "iso": "2026-12-11T05:50:00.000Z"
+  },
+  "staffProfiles": [
+    {
+      "id": "profile-w32-amy",
+      "demo": true,
+      "lineId": "w32-pickup",
+      "name": "Amy",
+      "start": "12:00",
+      "end": "16:30",
+      "note": "W32 自提 Amy 出糧例外：每日 12:00–16:30，計 4.5 個鐘；就算提早收工都照計 4.5 鐘。遲到警示用呢個上班時間 12:00，唔用全線出糧鐘數。收工遲過關門唔當遲到。"
+    }
+  ],
+  "roster": [],
+  "records": [],
+  "exemptions": [
+    {
+      "id": "demo-2026-12-11-ex-q66",
+      "demo": true,
+      "date": "2026-12-11",
+      "lineId": "q66",
+      "staffName": "示範·筠",
+      "at": "2026-12-11T04:30:00.000Z",
+      "note": "老闆口頭豁免。遲到 22 分鐘照記，系統冇自動豁免。"
+    }
+  ],
+  "confirmations": [
+    {
+      "id": "demo-2026-12-11-ok-r86",
+      "demo": true,
+      "date": "2026-12-11",
+      "lineId": "r86",
+      "staffName": "示範·阿明",
+      "at": "2026-12-11T05:30:00.000Z",
+      "note": ""
+    }
+  ],
+  "seededDates": [
+    "2026-12-11",
+    "2026-12-25",
+    "2026-12-26"
+  ],
+  "hoursPhotos": []
+}

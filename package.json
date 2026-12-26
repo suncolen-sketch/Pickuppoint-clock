@@ -1,0 +1,19 @@
+{
+  "name": "self-pick-clock-trial",
+  "version": "0.1.0",
+  "private": true,
+  "description": "自提點舖頭電話打卡試用版。唔會通知舖頭，亦唔會改 WhatsApp 打卡。",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "build": "node --check src/server.js && node --check src/auth.js && node --check src/store.js && node --check src/persist.js && node scripts/migrate.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.16.3"
+  }
+}
