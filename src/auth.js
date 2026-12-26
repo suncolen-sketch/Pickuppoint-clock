@@ -216,7 +216,6 @@ function createAuth(dataDir, options = {}) {
     if (data.locked) return null;
     const shop = findShop(username);
     if (!shop || !verifyPassword(password, shop)) return null;
-    if (!shop.lineIds.includes("r73") && !shop.lineIds.includes("d69") && !shop.lineIds.includes("federal")) return null;
     return issue({
       role: "shop",
       accountId: shop.id,
