@@ -91,7 +91,8 @@ function mimeFor(name) {
   const ext = path.extname(name).toLowerCase();
   if (ext === ".png") return "image/png";
   if (ext === ".webp") return "image/webp";
-  return "image/jpeg";
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  return null;
 }
 
 async function restoreOrSeed(dataDir) {
@@ -119,7 +120,9 @@ async function restoreOrSeed(dataDir) {
     for (const name of fs.readdirSync(photoDir)) {
       const file = path.join(photoDir, name);
       if (!fs.statSync(file).isFile()) continue;
-      await savePhoto(name, fs.readFileSync(file), mimeFor(name));
+      const mime = mimeFor(name);
+      if (!mime) continue;
+      await savePhoto(name, fs.readFileSync(file), mime);
     }
   }
   return { restored: false };

@@ -106,7 +106,9 @@ async function createStore(dataDir) {
     for (const name of fs.readdirSync(photoDir)) {
       const photoFile = path.join(photoDir, name);
       if (!fs.statSync(photoFile).isFile()) continue;
-      await persist.savePhoto(name, fs.readFileSync(photoFile), persist.mimeFor(name));
+      const mime = persist.mimeFor(name);
+      if (!mime) continue;
+      await persist.savePhoto(name, fs.readFileSync(photoFile), mime);
     }
   }
 
