@@ -505,17 +505,55 @@ function historyItem(row) {
   return `<li class="${row.voided ? "void" : ""}"><strong>${esc(TYPE[row.type] || row.type)} ${esc(row.time)}</strong> ${esc(row.staffName)} ${row.demo ? '<span class="chip demo">示範資料</span>' : ""} ${row.voided ? `<span class="chip miss">已作廢</span> ${esc(row.voidReason || "")}` : ""}${arrival}${superseded}${row.note ? `<div class="meta">${esc(row.note)}</div>` : ""}${items ? `<div class="meta">${items}</div>` : ""}${row.photo ? `<img class="photo" alt="紀錄相" src="${esc(row.photo)}" data-action="view-photo" data-src="${esc(row.photo)}">` : ""}${row.voided || isShopSession() ? "" : `<div class="field"><input data-bind="void" data-id="${esc(row.id)}" value="${esc(draft.voidReason[row.id] || "")}" placeholder="作廢原因，會留低唔覆蓋"><button class="tiny" data-action="void" data-id="${esc(row.id)}">作廢呢筆</button></div>`}</li>`;
 }
 
+function boardLines() {
+  const pausedOpen = (state.paused || []).filter((line) => line.trialOpen);
+  return [...(state.lines || []), ...pausedOpen];
+}
+
+function taskLight(done, overdue) {
+  if (done) return "green";
+  if (overdue) return "red";
+  return "yellow";
+}
+
+function shopTasks(line) {
+  const now = (state.clock && state.clock.time) || "";
+  const schedule = line.schedule || {};
+  const open = schedule.kind === "open";
+  const history = line.history || [];
+  const clockedIn = history.some((row) => row.type === "in" && !row.voided) || (line.people || []).some((person) => person.clockIn);
+  const start = ((line.people || []).find((person) => person.start) || {}).start || schedule.open;
+  const clockInOverdue = open && start && now >= start && !clockedIn;
+
+  const shelfDone = shelfVerdict(line).complete;
+  const shelfApplies = open && line.trialCheckScope !== false;
+  const shelfOverdue = shelfApplies && now >= "15:00" && !shelfDone;
+
+  const closing = line.closingCheck || {};
+  const closePhotoDone = !!closing.pass;
+  const closePhotoOverdue = !!closing.applies && !!closing.due && !closing.pass;
+
+  const officialOut = history.some((row) => row.type === "out" && !row.voided) || (line.people || []).some((person) => person.clockOut && person.clockOut.kind === "official");
+  const closeOutOverdue = open && schedule.close && now >= schedule.close && !officialOut;
+
+  return [
+    { name: "打卡", color: taskLight(clockedIn, clockInOverdue) },
+    { name: "三點前上相", color: taskLight(shelfDone, shelfOverdue) },
+    { name: "收工前上相", color: taskLight(closePhotoDone, closePhotoOverdue) },
+    { name: "收工打卡", color: taskLight(officialOut, closeOutOverdue) },
+  ];
+}
+
+function shopCell(line) {
+  const open = openCards.has(line.id);
+  const tasks = shopTasks(line)
+    .map((task) => `<div class="task-row"><span>${esc(task.name)}</span><span class="light ${task.color}" title="${esc(task.color)}"></span></div>`)
+    .join("");
+  return `<article class="shop-cell"><button class="shop-cell-head" data-action="toggle" data-id="${esc(line.id)}"><h3>${esc(line.title)}</h3>${tasks}</button>${open ? `<div class="shop-cell-more">${cardBody(line)}</div>` : ""}</article>`;
+}
+
 function board() {
-  const active = state.notifications.active;
-  const closed = state.lines.filter((line) => line.schedule.kind === "closed");
-  const unknownToday = state.lines.filter((line) => line.schedule.kind === "unknown");
-  return `${shelfReview(state.lines || [])}${closingReview(state.lines || [])}${active.length ? `<section class="note"><p class="kicker">未見返工 · 警示中</p>${active.map(noteCard).join("")}<p class="hint">見到返工之後唔會再追加。遲到分鐘照記。系統未見同已預警都唔等於缺卡。</p></section>` : `<section class="panel pad"><h3>而家冇未見返工嘅警示</h3><p class="hint">可以撳 +5／+15，或者跳去星期日 15:05 睇昌寧第一警示。R73 星期日休息，唔會警示。</p></section>`}
-  ${state.notifications.settled.length ? `<details class="panel pad"><summary>已見返工但遲到（警示已停）${state.notifications.settled.length}</summary>${state.notifications.settled.map((note) => `<p class="hint"><strong>${esc(note.headline)}</strong><br>${esc(note.who)} · 上班 ${esc(note.start)}</p>`).join("")}</details>` : ""}
-  ${closed.length ? `<div class="strip">今日休息，唔入警示：${closed.map((line) => esc(line.title)).join("、")}</div>` : ""}
-  ${unknownToday.length ? `<div class="strip">今日時間未知，唔發遲到警示：${unknownToday.map((line) => esc(line.title)).join("、")}</div>` : ""}
-  ${state.lines.map(lineCard).join("")}
-  <section class="pad"><p class="kicker">暫停跟 · 唔入每日看板</p>${state.paused.map((line) => `<p><strong>${esc(line.title)}</strong><br><span class="hint">${esc(line.pauseNote || "")} ${line.hours.weekday ? `一至六 ${esc(line.hours.weekday)}` : ""}</span></p>`).join("")}<p class="kicker">時間未知 · 監察關閉</p>${state.unknown.map((line) => `<p><strong>${esc(line.title)}</strong><br><span class="hint">${esc(line.unknownNote || "時間未知")}</span></p>`).join("")}</section>
-  ${openQuestions()}`;
+  return `<section class="shop-grid">${boardLines().map(shopCell).join("")}</section>`;
 }
 
 function noteCard(note) {

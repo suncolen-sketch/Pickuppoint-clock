@@ -227,7 +227,7 @@ async function login(auth, req, res, body) {
       ? await auth.loginOwner(body.username, body.password, body.pathSecret)
       : await auth.loginShop(body.username, body.password);
   if (!token) return deny(res, 401, "帳號或密碼唔啱");
-  const session = auth.readSession(token);
+  const session = await auth.readSession(token);
   return json(res, 200, { ok: true, session: auth.publicSession(session) }, [sessionCookie(token, req)]);
 }
 

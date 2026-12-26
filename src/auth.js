@@ -286,7 +286,7 @@ function createAuth(dataDir, options = {}) {
       role: "shop",
       username: session.username,
       label: session.label,
-      lineIds: session.lineIds.slice(),
+      lineIds: (session.lineIds || []).slice(),
     };
   }
 
