@@ -343,6 +343,19 @@ details.block summary { cursor: pointer; font-weight: 650; }
 .light.green { background: #1f9d55; }
 .light.red { background: #d64545; }
 .light.yellow { background: #e0a100; }
+.task-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 28px;
+  justify-content: flex-end;
+}
+.bang {
+  color: #9a3412;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+}
 .shop-cell-more { padding: 0 12px 12px; border-top: 1px solid var(--line); }
 
 :focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }

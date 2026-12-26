@@ -575,10 +575,20 @@ function shopTasks(line) {
   ];
 }
 
+function taskNotified(line, taskName) {
+  const recorded = (line.taskNotices || {})[taskName];
+  if (recorded && recorded.sent) return true;
+  if (taskName === "收工前上相" && line.closingCheck && line.closingCheck.sent) return true;
+  return false;
+}
+
 function shopCell(line) {
   const open = openCards.has(line.id);
   const tasks = shopTasks(line)
-    .map((task) => `<div class="task-row"><span>${esc(task.name)}</span><span class="light ${task.color}" title="${esc(task.color)}"></span></div>`)
+    .map((task) => {
+      const bang = task.color !== "green" && !taskNotified(line, task.name) ? `<span class="bang" aria-label="未通知">!</span>` : "";
+      return `<div class="task-row"><span>${esc(task.name)}</span><span class="task-status"><span class="light ${task.color}" title="${esc(task.color)}"></span>${bang}</span></div>`;
+    })
     .join("");
   return `<article class="shop-cell"><button class="shop-cell-head" data-action="toggle" data-id="${esc(line.id)}"><h3>${esc(line.title)}</h3>${tasks}</button>${open ? `<div class="shop-cell-more">${cardBody(line)}</div>` : ""}</article>`;
 }
