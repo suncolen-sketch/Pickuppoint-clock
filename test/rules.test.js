@@ -287,7 +287,43 @@ test("unknown hours and paused shops never enter the daily warning list", () => 
   assert.equal(view.notifications.active.some((note) => note.lineId === "meifang-unknown"), false);
   assert.equal(view.unknown.length, 7);
   assert.equal(view.paused.length, 3);
-  assert.equal(view.lines.length, 16);
+  assert.equal(view.lines.length, 17);
+  assert.ok(view.lines.some((row) => row.id === "baitian" && row.code === "" && row.name === "白田街市自提點"));
+  assert.equal(view.paused.some((row) => row.id === "pdd-leemuk" || row.id === "fulai" || row.id === "federal"), true);
+  assert.equal(view.unknown.some((row) => row.id === "pdd-cheongning"), true);
+});
+
+test("白田街市自提點 opens on 2026-12-28 with weekday hours and Sunday/holiday rest", () => {
+  const line = getLine("baitian");
+  assert.equal(line.code, "");
+  assert.equal(line.group, "active");
+  assert.equal(line.weekday.open, "14:00");
+  assert.equal(line.weekday.close, "20:00");
+  assert.equal(line.sunday.closed, true);
+  assert.equal(line.holiday.type, "closed");
+
+  const beforeOpen = resolveSchedule(line, "2026-12-27");
+  assert.equal(beforeOpen.kind, "closed");
+  assert.match(beforeOpen.detail, /14:00–20:00/);
+  assert.match(beforeOpen.detail, /星期日休息/);
+  assert.match(beforeOpen.detail, /公眾假期休息/);
+
+  const monday = resolveSchedule(line, "2026-12-28");
+  assert.equal(monday.kind, "open");
+  assert.equal(monday.open, "14:00");
+  assert.equal(monday.close, "20:00");
+  assert.equal(monday.dayKind, "weekday");
+
+  const saturday = resolveSchedule(line, "2027-01-02");
+  assert.equal(saturday.kind, "open");
+  assert.equal(saturday.open, "14:00");
+  assert.equal(saturday.close, "20:00");
+
+  const sunday = resolveSchedule(line, "2027-01-03");
+  assert.equal(sunday.kind, "closed");
+
+  const holiday = resolveSchedule(line, "2026-12-25");
+  assert.equal(holiday.kind, "closed");
 });
 
 function viewHasActive(view, lineId) {

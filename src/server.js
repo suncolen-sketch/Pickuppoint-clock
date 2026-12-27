@@ -61,6 +61,7 @@ async function createApp(options = {}) {
     credentialsFile: options.credentialsFile,
     authJson: options.authJson,
     authRequired: options.authRequired,
+    baitianPassword: options.baitianPassword,
   });
   return { store, auth, dataDir };
 }

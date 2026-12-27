@@ -136,6 +136,36 @@ function authJsonFrom(options = {}) {
   return (process.env.AUTH_JSON || "").trim();
 }
 
+function baitianPasswordFrom(options = {}) {
+  if (options.baitianPassword) return String(options.baitianPassword).trim();
+  return (process.env.SHOP_BAITIAN_PASSWORD || "").trim();
+}
+
+function extraBaitianShop(options = {}) {
+  const password = baitianPasswordFrom(options);
+  if (!password) return null;
+  const account = shopAccounts().find((row) => row.id === "baitian");
+  if (!account) return null;
+  return {
+    id: account.id,
+    username: account.username,
+    label: account.label,
+    lineIds: account.lineIds.slice(),
+    assumption: account.assumption || null,
+    ...hashPassword(password),
+  };
+}
+
+function withExtraShops(stored, options = {}) {
+  if (!stored || stored.locked) return stored;
+  const extra = extraBaitianShop(options);
+  if (!extra) return stored;
+  const shops = Array.isArray(stored.shops) ? stored.shops.slice() : [];
+  if (shops.some((shop) => shop.username === extra.username || shop.id === extra.id)) return stored;
+  shops.push(extra);
+  return { ...stored, shops };
+}
+
 function parseAuthJson(raw) {
   const parsed = JSON.parse(raw);
   if (!parsed || !Array.isArray(parsed.shops) || !parsed.owner) {
@@ -198,11 +228,11 @@ function createAuth(dataDir, options = {}) {
     return generate();
   }
 
-  let data = load();
+  let data = withExtraShops(load(), options);
   const loadedFromSecret = authJsonFrom(options) !== "";
   if (!loadedFromSecret && !publishedHost(options) && !fs.existsSync(credFile)) {
     // Hashes cannot be reversed. If the local review file is missing, rotate so Sun still has a readable copy.
-    data = generate();
+    data = withExtraShops(generate(), options);
   }
 
   const sessions = new Map();

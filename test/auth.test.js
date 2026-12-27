@@ -72,7 +72,10 @@ test("login permissions keep shops apart and reserve owner actions", async () =>
   const app = await start({ port: 0, dataDir: dir });
   try {
     const creds = readCredentials(dir);
-    assert.equal(creds.shops.length, 15);
+    assert.equal(creds.shops.length, 16);
+    const baitian = creds.shops.find((shop) => shop.username === "shop-baitian");
+    assert.ok(baitian);
+    assert.deepEqual(baitian.lineIds, ["baitian"]);
     const w32 = creds.shops.find((shop) => shop.username === "shop-w32");
     assert.deepEqual(w32.lineIds, ["w32-store", "w32-pickup"]);
     assert.equal(creds.shops.some((shop) => shop.lineIds.includes("fulai")), false);

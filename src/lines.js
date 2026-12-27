@@ -197,6 +197,18 @@ const LINES = [
     holidayNote: "公眾假期休息",
   },
   {
+    id: "baitian",
+    code: "",
+    name: "白田街市自提點",
+    place: "白田街市",
+    group: "active",
+    openFrom: "2026-12-28",
+    weekday: span("14:00", "20:00"),
+    sunday: { closed: true },
+    holiday: { type: "closed" },
+    holidayNote: "公眾假期休息",
+  },
+  {
     id: "pdd-leemuk",
     code: "",
     name: "梨木樹街市拼多多",

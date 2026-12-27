@@ -74,7 +74,7 @@ test("clock-in photo, clock-out, stock count and Sunday warnings persist", async
     assert.equal(deliveryMissing.status, 400);
 
     const paused = await request(first.port, "POST", "/api/clock-in", {
-      lineId: "federal",
+      lineId: "fulai",
       staffName: "試用員",
       photo: PNG,
     });
