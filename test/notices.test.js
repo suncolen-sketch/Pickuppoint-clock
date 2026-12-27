@@ -94,12 +94,12 @@ test("owner board marks only red unfinished tasks, and a recorded alert clears t
       app.port,
       "POST",
       "/api/task-notice",
-      { lineId: "d69", task: "收工前上相" },
+      { lineId: "d69", task: "收工前盤庫" },
       ownerCookie
     );
     assert.equal(closing.status, 200);
     const afterClosePhoto = closing.data.state.lines.find((row) => row.id === "d69");
-    assert.equal(afterClosePhoto.taskNotices["收工前上相"].sent, true);
+    assert.equal(afterClosePhoto.taskNotices["收工前盤庫"].sent, true);
     assert.equal(afterClosePhoto.closingCheck.sent, true);
 
     const nextDay = await call(app.port, "POST", "/api/clock", { date: "2026-12-28", time: "09:00" }, ownerCookie);

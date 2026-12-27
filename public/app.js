@@ -182,7 +182,8 @@ function header() {
   if (alerts) badgeBits.push(`${alerts} 個警示`);
   const badge = badgeBits.length ? `<span class="badge">${badgeBits.join(" · ")}</span>` : "";
   const logout = session ? `<button class="tiny" data-action="logout">登出</button>` : "";
-  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div></header>`;
+  const preview = `<p class="ribbon">預覽畫面，未上線。收工前拼多多同收工前盤庫兩盞燈，對應舖頭上載嘅相。</p>`;
+  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div>${preview}</header>`;
 }
 
 function body() {
@@ -571,6 +572,18 @@ function hoursPhotosDone(line) {
   return true;
 }
 
+function uploadedPhoto(row) {
+  return !!(row && row.photo && !row.voided && !row.demo);
+}
+
+function pddListingUploaded(line) {
+  return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "delivery" && row.photoKind === "pdd");
+}
+
+function cainiaoStockUploaded(line) {
+  return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "stocktake");
+}
+
 function shopTasks(line) {
   const now = (state.clock && state.clock.time) || "";
   const schedule = line.schedule || {};
@@ -585,8 +598,11 @@ function shopTasks(line) {
   const shelfOverdue = shelfApplies && now >= "15:00" && !shelfDone;
 
   const closing = line.closingCheck || {};
-  const closePhotoDone = !!closing.pass;
-  const closePhotoOverdue = !!closing.applies && !!closing.due && !closing.pass;
+  const closeDue = !!closing.applies && !!closing.due;
+  const pddDone = pddListingUploaded(line);
+  const stockDone = cainiaoStockUploaded(line);
+  const pddOverdue = closeDue && !pddDone;
+  const stockOverdue = closeDue && !stockDone;
 
   const officialOut = history.some((row) => row.type === "out" && !row.voided) || (line.people || []).some((person) => person.clockOut && person.clockOut.kind === "official");
   const closeOutOverdue = open && schedule.close && now >= schedule.close && !officialOut;
@@ -599,7 +615,8 @@ function shopTasks(line) {
     { name: "營業時間更改", color: taskLight(hoursDone, hoursOverdue) },
     { name: "打卡", color: taskLight(clockedIn, clockInOverdue) },
     { name: "三點前上相", color: taskLight(shelfDone, shelfOverdue) },
-    { name: "收工前上相", color: taskLight(closePhotoDone, closePhotoOverdue) },
+    { name: "收工前拼多多", color: taskLight(pddDone, pddOverdue) },
+    { name: "收工前盤庫", color: taskLight(stockDone, stockOverdue) },
     { name: "收工打卡", color: taskLight(officialOut, closeOutOverdue) },
   ];
 }
@@ -607,7 +624,7 @@ function shopTasks(line) {
 function taskNotified(line, taskName) {
   const recorded = (line.taskNotices || {})[taskName];
   if (recorded && recorded.sent) return true;
-  if (taskName === "收工前上相" && line.closingCheck && line.closingCheck.sent) return true;
+  if (taskName === "收工前盤庫" && line.taskNotices && line.taskNotices["收工前上相"] && line.taskNotices["收工前上相"].sent) return true;
   return false;
 }
 
