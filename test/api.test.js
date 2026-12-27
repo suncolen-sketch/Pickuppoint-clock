@@ -163,3 +163,58 @@ test("clock-in photo, clock-out, stock count and Sunday warnings persist", async
     await new Promise((resolve) => second.server.close(resolve));
   }
 });
+
+test("closing uploads keep photoKind and stocktake photos for the boss lights", async () => {
+  const appJs = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(appJs, /name: "營業時間"/);
+  assert.match(appJs, /name: "返工打卡"/);
+  assert.match(appJs, /name: "菜鳥入庫"/);
+  assert.match(appJs, /name: "收工前拼多多入庫"/);
+  assert.match(appJs, /name: "收工前菜鳥盤庫"/);
+  assert.doesNotMatch(appJs, /name: "三點前上相"/);
+  assert.doesNotMatch(appJs, /name: "收工前上相"/);
+  assert.doesNotMatch(appJs, /菜料/);
+  assert.match(appJs, /CAINIAO_ONLY_LINES/);
+  assert.match(appJs, /PDD_ONLY_LINES/);
+  assert.match(appJs, /NO_CAINIAO_INBOUND_LINES/);
+  assert.match(appJs, /: "grey"/);
+  assert.doesNotMatch(appJs, /CAINIAO_ONLY_LINES = new Set\(\["r74"/);
+  assert.doesNotMatch(appJs, /試用範圍：今次核 R73/);
+  assert.doesNotMatch(appJs, /試用範圍：今次只核 R73/);
+  assert.match(appJs, /row\.photoKind === "pdd"/);
+  assert.match(appJs, /row\.type === "stocktake"/);
+  assert.match(appJs, /row\.photoKind !== "pdd"/);
+  assert.match(appJs, /clockInExempted/);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pick-close-"));
+  const app = await start({ port: 0, dataDir: dir });
+  try {
+    await loginOwner(app.port, dir);
+    await request(app.port, "POST", "/api/clock", { date: "2026-12-27", time: "17:40" });
+    const before = await request(app.port, "GET", "/api/state");
+    const d69Before = before.data.lines.find((row) => row.id === "d69");
+    assert.equal(d69Before.closingCheck.due, true);
+    assert.equal((d69Before.history || []).some((row) => row.type === "delivery" && row.photoKind === "pdd" && !row.voided), false);
+    assert.equal((d69Before.history || []).some((row) => row.type === "stocktake" && !row.voided), false);
+
+    let response = await request(app.port, "POST", "/api/delivery", {
+      lineId: "d69",
+      staffName: "預覽同事",
+      photo: PNG,
+      photoKind: "pdd",
+    });
+    assert.equal(response.status, 200);
+    response = await request(app.port, "POST", "/api/stock-photo", {
+      lineId: "d69",
+      staffName: "預覽同事",
+      photo: PNG,
+    });
+    assert.equal(response.status, 200);
+    const d69 = response.data.state.lines.find((row) => row.id === "d69");
+    assert.equal(d69.history.some((row) => row.type === "delivery" && row.photoKind === "pdd" && row.photo && !row.voided), true);
+    assert.equal(d69.history.some((row) => row.type === "stocktake" && row.photo && !row.voided), true);
+    assert.equal(d69.closingCheck.pass, false);
+  } finally {
+    await new Promise((resolve) => app.server.close(resolve));
+  }
+});

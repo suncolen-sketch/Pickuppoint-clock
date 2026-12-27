@@ -402,8 +402,7 @@ function shelfReview(lines) {
   const clock = (state && state.clock) || {};
   const time = clock.time || "";
   const before = !time || time < "15:00";
-  const outside = (lines || []).filter((line) => line.trialCheckScope === false);
-  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown" && line.trialCheckScope !== false);
+  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown");
   const due = scoped.filter((line) => !line.schedule || line.schedule.kind !== "closed");
   const missing = due.filter((line) => !shelfVerdict(line).complete);
   const when = before
@@ -438,17 +437,14 @@ function shelfReview(lines) {
   } else {
     notice = `<p class="hint">三點核對：要交相嘅舖頭都已交齊，唔使通知 Alice。</p>`;
   }
-  const scopeNote = `<p class="hint">試用範圍：今次核 R73 石蔭自提點同 D69 西九龍中心自提點。其他舖頭唔列入未交齊，亦唔做通知對象。</p>`;
-  const outsideNote = outside.length && !scoped.length ? `<p class="hint">呢間唔喺今次試用範圍，唔核上架相，唔當未交齊。</p>` : "";
-  if (!scoped.length) return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p>${scopeNote}${outsideNote}</section>`;
-  return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p>${scopeNote}<p class="hint">${when}</p>${notice}${blocks}</section>`;
+  if (!scoped.length) return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p><p class="hint">今日冇要核上架相嘅監察舖頭。</p></section>`;
+  return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p><p class="hint">${when}</p>${notice}${blocks}</section>`;
 }
 
 function closingReview(lines) {
   const clock = (state && state.clock) || {};
   const time = clock.time || "";
-  const outside = (lines || []).filter((line) => line.trialCheckScope === false);
-  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown" && line.trialCheckScope !== false);
+  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown");
   const applicable = scoped.filter((line) => line.closingCheck && line.closingCheck.applies);
   const skipped = scoped.filter((line) => !line.closingCheck || !line.closingCheck.applies);
   const dueLines = applicable.filter((line) => line.closingCheck.due);
@@ -508,11 +504,10 @@ function closingReview(lines) {
     return `<div class="block"><p><strong>${esc(line.title)}</strong>${when ? ` · ${esc(when)}` : ""} · ${esc(status)}</p>${imgs}</div>`;
   }).join("");
   const skipNote = skipped.length && !single ? `<p class="hint">今日休息或者冇關門時間，唔當欠相：${skipped.map((line) => esc(line.title)).join("、")}</p>` : "";
-  const scopeNote = `<p class="hint">試用範圍：今次只核 R73 石蔭自提點同 D69 西九龍中心自提點。其他舖頭唔列入未達標，亦唔做通知對象。</p>`;
-  if (!scoped.length && outside.length) {
-    return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p>${scopeNote}<p class="hint">呢間唔喺今次試用範圍，唔核菜鳥盤庫相，唔當未達標。</p></section>`;
+  if (!scoped.length) {
+    return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p><p class="hint">今日冇要核菜鳥盤庫相嘅監察舖頭。</p></section>`;
   }
-  return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p>${scopeNote}${notice}${skipNote}${blocks}</section>`;
+  return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p>${notice}${skipNote}${blocks}</section>`;
 }
 
 function historyBlock(line) {
@@ -571,22 +566,74 @@ function hoursPhotosDone(line) {
   return true;
 }
 
+function uploadedPhoto(row) {
+  return !!(row && row.photo && !row.voided && !row.demo);
+}
+
+function pddListingUploaded(line) {
+  return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "delivery" && row.photoKind === "pdd");
+}
+
+function cainiaoListingUploaded(line) {
+  return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "delivery" && row.photoKind !== "pdd");
+}
+
+function cainiaoStockUploaded(line) {
+  return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "stocktake");
+}
+
+function clockInExempted(line) {
+  return (line.people || []).some((person) => person.exempted);
+}
+
+function closeCheckAt(close) {
+  const parts = String(close || "").split(":");
+  if (parts.length < 2) return "";
+  const total = Number(parts[0]) * 60 + Number(parts[1]) - 25;
+  const norm = ((total % 1440) + 1440) % 1440;
+  return `${String(Math.floor(norm / 60)).padStart(2, "0")}:${String(norm % 60).padStart(2, "0")}`;
+}
+
+const CAINIAO_ONLY_LINES = new Set(["r82", "t80", "t87", "w32-store", "w32-pickup"]);
+const PDD_ONLY_LINES = new Set(["cheongning", "pdd-leemuk", "federal"]);
+const NO_STOCK_LINES = new Set(["w32-store"]);
+const NO_CAINIAO_INBOUND_LINES = new Set(["w32-store"]);
+
+function shopDoesCainiao(line) {
+  return !PDD_ONLY_LINES.has(line.id);
+}
+
+function shopDoesPdd(line) {
+  return !CAINIAO_ONLY_LINES.has(line.id);
+}
+
+function shopNeedsCainiaoInbound(line) {
+  return shopDoesCainiao(line) && !NO_CAINIAO_INBOUND_LINES.has(line.id);
+}
+
+function shopNeedsStock(line) {
+  return shopDoesCainiao(line) && !NO_STOCK_LINES.has(line.id);
+}
+
 function shopTasks(line) {
   const now = (state.clock && state.clock.time) || "";
   const schedule = line.schedule || {};
   const open = schedule.kind === "open";
   const history = line.history || [];
-  const clockedIn = history.some((row) => row.type === "in" && !row.voided) || (line.people || []).some((person) => person.clockIn);
+  const clockedIn = history.some((row) => row.type === "in" && !row.voided) || (line.people || []).some((person) => person.clockIn) || clockInExempted(line);
   const start = ((line.people || []).find((person) => person.start) || {}).start || schedule.open;
   const clockInOverdue = open && start && now >= start && !clockedIn;
 
-  const shelfDone = shelfVerdict(line).complete;
-  const shelfApplies = open && line.trialCheckScope !== false;
+  const shelfDone = cainiaoListingUploaded(line);
+  const shelfApplies = open && shopNeedsCainiaoInbound(line);
   const shelfOverdue = shelfApplies && now >= "15:00" && !shelfDone;
 
-  const closing = line.closingCheck || {};
-  const closePhotoDone = !!closing.pass;
-  const closePhotoOverdue = !!closing.applies && !!closing.due && !closing.pass;
+  const closeApplies = open && !!schedule.close;
+  const closeDue = closeApplies && now >= closeCheckAt(schedule.close);
+  const pddDone = pddListingUploaded(line);
+  const stockDone = cainiaoStockUploaded(line);
+  const pddOverdue = closeDue && shopDoesPdd(line) && !pddDone;
+  const stockOverdue = closeDue && shopNeedsStock(line) && !stockDone;
 
   const officialOut = history.some((row) => row.type === "out" && !row.voided) || (line.people || []).some((person) => person.clockOut && person.clockOut.kind === "official");
   const closeOutOverdue = open && schedule.close && now >= schedule.close && !officialOut;
@@ -596,18 +643,26 @@ function shopTasks(line) {
   const hoursOverdue = day >= 20 && !hoursDone;
 
   return [
-    { name: "營業時間更改", color: taskLight(hoursDone, hoursOverdue) },
-    { name: "打卡", color: taskLight(clockedIn, clockInOverdue) },
-    { name: "三點前上相", color: taskLight(shelfDone, shelfOverdue) },
-    { name: "收工前上相", color: taskLight(closePhotoDone, closePhotoOverdue) },
+    { name: "營業時間", color: taskLight(hoursDone, hoursOverdue) },
+    { name: "返工打卡", color: taskLight(clockedIn, clockInOverdue) },
+    { name: "菜鳥入庫", color: shopNeedsCainiaoInbound(line) ? taskLight(shelfDone, shelfOverdue) : "grey" },
+    { name: "收工前拼多多入庫", color: shopDoesPdd(line) ? taskLight(pddDone, pddOverdue) : "grey" },
+    { name: "收工前菜鳥盤庫", color: shopNeedsStock(line) ? taskLight(stockDone, stockOverdue) : "grey" },
     { name: "收工打卡", color: taskLight(officialOut, closeOutOverdue) },
   ];
 }
 
+function noticeSent(line, names) {
+  return names.some((name) => line.taskNotices && line.taskNotices[name] && line.taskNotices[name].sent);
+}
+
 function taskNotified(line, taskName) {
-  const recorded = (line.taskNotices || {})[taskName];
-  if (recorded && recorded.sent) return true;
-  if (taskName === "收工前上相" && line.closingCheck && line.closingCheck.sent) return true;
+  if (noticeSent(line, [taskName])) return true;
+  if (taskName === "營業時間" && noticeSent(line, ["營業時間更改"])) return true;
+  if (taskName === "返工打卡" && noticeSent(line, ["打卡"])) return true;
+  if (taskName === "菜鳥入庫" && noticeSent(line, ["三點前菜鳥上架相", "三點前上相"])) return true;
+  if (taskName === "收工前拼多多入庫" && noticeSent(line, ["收工前拼多多"])) return true;
+  if (taskName === "收工前菜鳥盤庫" && noticeSent(line, ["收工前盤庫", "收工前上相"])) return true;
   return false;
 }
 

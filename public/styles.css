@@ -343,6 +343,11 @@ details.block summary { cursor: pointer; font-weight: 650; }
 .light.green { background: #1f9d55; }
 .light.red { background: #d64545; }
 .light.yellow { background: #e0a100; }
+.light.grey {
+  background: transparent;
+  border: 2px solid #9a9388;
+  box-sizing: border-box;
+}
 .task-status {
   display: inline-flex;
   align-items: center;

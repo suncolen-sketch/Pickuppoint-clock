@@ -453,20 +453,12 @@ function shiftTime(hhmmText, delta) {
   return `${String(Math.floor(norm / 60)).padStart(2, "0")}:${String(norm % 60).padStart(2, "0")}`;
 }
 
-// Colleague trial scope: only R73 石蔭自提點 is judged by the 3pm shelf-photo check
-// and the closing-minus-25 菜鳥盤庫 check. Other shops stay in the app with their
-// accounts and records, but are not judged and are not notification targets.
-const TRIAL_CHECK_LINE_IDS = ["r73", "d69"];
-
 function inTrialCheckScope(line) {
-  return TRIAL_CHECK_LINE_IDS.includes(line.id);
+  return line.group !== "paused" && line.group !== "unknown";
 }
 
 function closingCheckFor(line, nowTime) {
   const schedule = line.schedule || {};
-  if (!inTrialCheckScope(line)) {
-    return { applies: false, status: "out-of-scope", outOfScope: true, reason: "唔喺今次試用範圍，今次只核 R73 石蔭自提點同 D69 西九龍中心自提點" };
-  }
   if (line.group === "paused") return { applies: false, status: "skip", reason: "暫停跟，唔使交菜鳥盤庫相" };
   if (line.group === "unknown" || schedule.kind === "unknown") {
     return { applies: false, status: "skip", reason: "時間未知，冇關門時間，唔估關門時間，唔列入未達標" };
@@ -516,7 +508,16 @@ function closingCheckFor(line, nowTime) {
   };
 }
 
-const BOARD_TASKS = ["營業時間更改", "打卡", "三點前上相", "收工前上相", "收工打卡"];
+const BOARD_TASKS = ["營業時間", "營業時間更改", "返工打卡", "打卡", "菜鳥入庫", "三點前菜鳥上架相", "三點前上相", "收工前拼多多入庫", "收工前拼多多", "收工前菜鳥盤庫", "收工前盤庫", "收工前上相", "收工打卡"];
+const BOARD_TASK_ALIASES = {
+  營業時間更改: "營業時間",
+  打卡: "返工打卡",
+  三點前菜鳥上架相: "菜鳥入庫",
+  三點前上相: "菜鳥入庫",
+  收工前拼多多: "收工前拼多多入庫",
+  收工前盤庫: "收工前菜鳥盤庫",
+  收工前上相: "收工前菜鳥盤庫",
+};
 
 function noticeToken() {
   return (process.env.NOTICE_SENT_TOKEN || "").trim();
@@ -553,7 +554,11 @@ function attachTaskNotices(store, view) {
   for (const line of [...(view.lines || []), ...(view.paused || []), ...(view.unknown || [])]) {
     line.taskNotices = noticesForLine(data, line.id, date);
     if (line.closingCheck) {
-      line.closingCheck.sent = !!(line.taskNotices["收工前上相"] && line.taskNotices["收工前上相"].sent);
+      line.closingCheck.sent = !!(
+        (line.taskNotices["收工前菜鳥盤庫"] && line.taskNotices["收工前菜鳥盤庫"].sent) ||
+        (line.taskNotices["收工前盤庫"] && line.taskNotices["收工前盤庫"].sent) ||
+        (line.taskNotices["收工前上相"] && line.taskNotices["收工前上相"].sent)
+      );
     }
   }
 }
@@ -561,7 +566,8 @@ function attachTaskNotices(store, view) {
 function recordTaskNotice(data, body, source) {
   const line = getLine(body.lineId);
   if (!line) throw new Error("搵唔到呢間舖");
-  const task = String(body.task || "").trim();
+  const rawTask = String(body.task || "").trim();
+  const task = BOARD_TASK_ALIASES[rawTask] || rawTask;
   if (!BOARD_TASKS.includes(task)) throw new Error("唔知呢項係邊個燈");
   const now = currentInstant(data);
   const date = zonedParts(now).date;
@@ -616,7 +622,7 @@ function buildState(store) {
     staffProfiles: data.staffProfiles,
     roster: data.roster.filter((row) => row.date === view.now.date),
     holidays: listHolidays(),
-    trialCheckScope: TRIAL_CHECK_LINE_IDS.slice(),
+    trialCheckScope: (view.lines || []).map((line) => line.id),
     phase2: ["入貨", "拼多多", "通知舖頭"],
   };
 }
