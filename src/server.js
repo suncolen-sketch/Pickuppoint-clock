@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const { randomUUID } = require("crypto");
-const { getLine, lineTitle } = require("./lines");
+const { LINES, getLine, lineTitle } = require("./lines");
 const { evaluate } = require("./evaluate");
 const { createStore } = require("./store");
 const { zonedParts, addMinutes, minuteStart } = require("./time");
@@ -78,11 +78,30 @@ async function handle(app, req, res) {
 
     if (req.method === "GET" && url.pathname === "/api/health") {
       const pakTin = getLine("paktin");
+      const federal = getLine("federal");
+      const r74 = getLine("r74");
       return json(res, 200, {
         ok: true,
         pakTinShop: pakTin
           ? { id: pakTin.id, name: pakTin.name, username: "shop-paktin", group: pakTin.group }
           : null,
+        federalShop: federal
+          ? {
+              id: federal.id,
+              name: federal.name,
+              code: federal.code,
+              group: federal.group,
+              weekday: federal.weekday,
+              sunday: federal.sunday,
+              holiday: federal.holiday,
+            }
+          : null,
+        r74Shop: r74 ? { id: r74.id, name: r74.name, code: r74.code, group: r74.group } : null,
+        pausedIds: LINES.filter((line) => line.group === "paused").map((line) => line.id),
+        unknownIds: LINES.filter((line) => line.group === "unknown").map((line) => line.id),
+        removedIdsPresent: ["r75", "t52", "t52-store", "t55", "w58", "pdd-cheongning", "pdd-leemuk"].filter((id) =>
+          LINES.some((line) => line.id === id)
+        ),
       });
     }
     if (req.method === "GET" && url.pathname === "/api/session") {

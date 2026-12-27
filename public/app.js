@@ -595,7 +595,7 @@ function closeCheckAt(close) {
 }
 
 const CAINIAO_ONLY_LINES = new Set(["r82", "t80", "t87", "w32-store", "w32-pickup"]);
-const PDD_ONLY_LINES = new Set(["cheongning", "pdd-leemuk", "federal"]);
+const PDD_ONLY_LINES = new Set(["cheongning", "federal"]);
 const NO_STOCK_LINES = new Set(["w32-store"]);
 const NO_CAINIAO_INBOUND_LINES = new Set(["w32-store"]);
 

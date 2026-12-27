@@ -279,18 +279,51 @@ test("Sunday, Saturday and public holidays use Alice's table, not payroll hours"
 
 test("unknown hours and paused shops never enter the daily warning list", () => {
   const view = evaluate(emptyStore(), at("2026-12-11", "18:00"));
-  assert.equal(view.lines.some((row) => row.id === "r75"), false);
-  assert.equal(view.lines.some((row) => row.id === "federal"), false);
-  assert.ok(view.unknown.some((row) => row.id === "r75" && row.schedule.kind === "unknown"));
-  assert.ok(view.paused.some((row) => row.id === "federal"));
-  assert.equal(view.notifications.active.some((note) => note.lineId === "r75"), false);
+  assert.equal(view.unknown.some((row) => row.id === "r75"), false);
+  assert.equal(view.lines.some((row) => row.id === "federal"), true);
+  assert.equal(view.paused.some((row) => row.id === "federal"), false);
   assert.equal(view.notifications.active.some((note) => note.lineId === "meifang-unknown"), false);
-  assert.equal(view.unknown.length, 7);
-  assert.equal(view.paused.length, 3);
-  assert.equal(view.lines.length, 17);
+  assert.equal(view.unknown.length, 1);
+  assert.equal(view.paused.length, 1);
+  assert.equal(view.lines.length, 18);
   assert.ok(view.lines.some((row) => row.id === "paktin" && row.code === "" && row.name === "白田街市自提點"));
-  assert.equal(view.paused.some((row) => row.id === "pdd-leemuk" || row.id === "fulai" || row.id === "federal"), true);
-  assert.equal(view.unknown.some((row) => row.id === "pdd-cheongning"), true);
+  assert.ok(view.paused.some((row) => row.id === "fulai"));
+  assert.equal(view.paused.some((row) => row.id === "pdd-leemuk"), false);
+  assert.equal(view.unknown.some((row) => row.id === "pdd-cheongning"), false);
+  assert.ok(view.unknown.some((row) => row.id === "meifang-unknown"));
+  assert.ok(view.lines.some((row) => row.id === "r74" && row.code === "R74"));
+  assert.ok(view.lines.some((row) => row.id === "cheongning"));
+  assert.ok(view.lines.some((row) => row.id === "r82"));
+});
+
+test("長沙灣聯邦廣場自提點 is monitored with weekday 17:00–21:00 and Sunday/holiday rest", () => {
+  const line = getLine("federal");
+  assert.equal(line.code, "");
+  assert.equal(line.group, "active");
+  assert.equal(line.weekday.open, "17:00");
+  assert.equal(line.weekday.close, "21:00");
+  assert.equal(line.sunday.closed, true);
+  assert.equal(line.holiday.type, "closed");
+  assert.equal(line.pauseNote, undefined);
+  assert.equal(line.trialOpen, undefined);
+
+  const weekday = resolveSchedule(line, "2026-12-28");
+  assert.equal(weekday.kind, "open");
+  assert.equal(weekday.open, "17:00");
+  assert.equal(weekday.close, "21:00");
+
+  const sunday = resolveSchedule(line, "2026-12-27");
+  assert.equal(sunday.kind, "closed");
+
+  const holiday = resolveSchedule(line, "2026-12-25");
+  assert.equal(holiday.kind, "closed");
+
+  const view = evaluate(emptyStore(), at("2026-12-28", "17:20"));
+  const federal = view.lines.find((row) => row.id === "federal");
+  assert.ok(federal);
+  assert.equal(federal.group, "active");
+  assert.equal(federal.schedule.open, "17:00");
+  assert.equal(view.notifications.active.some((note) => note.lineId === "federal"), true);
 });
 
 test("白田街市自提點 opens on 2026-12-28 with weekday hours and Sunday/holiday rest", () => {
