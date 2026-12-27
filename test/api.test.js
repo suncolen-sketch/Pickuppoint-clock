@@ -166,11 +166,17 @@ test("clock-in photo, clock-out, stock count and Sunday warnings persist", async
 
 test("closing uploads keep photoKind and stocktake photos for the boss lights", async () => {
   const appJs = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
-  assert.match(appJs, /收工前拼多多/);
-  assert.match(appJs, /收工前盤庫/);
-  assert.match(appJs, /name: "三點前菜鳥上架相"/);
+  assert.match(appJs, /name: "營業時間"/);
+  assert.match(appJs, /name: "返工打卡"/);
+  assert.match(appJs, /name: "菜鳥入庫"/);
+  assert.match(appJs, /name: "收工前拼多多入庫"/);
+  assert.match(appJs, /name: "收工前菜鳥盤庫"/);
   assert.doesNotMatch(appJs, /name: "三點前上相"/);
   assert.doesNotMatch(appJs, /name: "收工前上相"/);
+  assert.doesNotMatch(appJs, /菜料/);
+  assert.match(appJs, /CAINIAO_ONLY_LINES/);
+  assert.match(appJs, /PDD_ONLY_LINES/);
+  assert.match(appJs, /: "grey"/);
   assert.match(appJs, /row\.photoKind === "pdd"/);
   assert.match(appJs, /row\.type === "stocktake"/);
   assert.match(appJs, /row\.photoKind !== "pdd"/);

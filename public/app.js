@@ -182,8 +182,7 @@ function header() {
   if (alerts) badgeBits.push(`${alerts} 個警示`);
   const badge = badgeBits.length ? `<span class="badge">${badgeBits.join(" · ")}</span>` : "";
   const logout = session ? `<button class="tiny" data-action="logout">登出</button>` : "";
-  const preview = `<p class="ribbon">預覽畫面，未上線。每間舖都用同一套燈，三點前嗰盞叫三點前菜鳥上架相。</p>`;
-  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div>${preview}</header>`;
+  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div></header>`;
 }
 
 function body() {
@@ -600,6 +599,22 @@ function closeCheckAt(close) {
   return `${String(Math.floor(norm / 60)).padStart(2, "0")}:${String(norm % 60).padStart(2, "0")}`;
 }
 
+const CAINIAO_ONLY_LINES = new Set(["r74", "r82", "t80", "t87", "w32-store", "w32-pickup"]);
+const PDD_ONLY_LINES = new Set(["cheongning", "pdd-leemuk", "federal"]);
+const NO_STOCK_LINES = new Set(["w32-store"]);
+
+function shopDoesCainiao(line) {
+  return !PDD_ONLY_LINES.has(line.id);
+}
+
+function shopDoesPdd(line) {
+  return !CAINIAO_ONLY_LINES.has(line.id);
+}
+
+function shopNeedsStock(line) {
+  return shopDoesCainiao(line) && !NO_STOCK_LINES.has(line.id);
+}
+
 function shopTasks(line) {
   const now = (state.clock && state.clock.time) || "";
   const schedule = line.schedule || {};
@@ -610,15 +625,15 @@ function shopTasks(line) {
   const clockInOverdue = open && start && now >= start && !clockedIn;
 
   const shelfDone = cainiaoListingUploaded(line);
-  const shelfApplies = open;
+  const shelfApplies = open && shopDoesCainiao(line);
   const shelfOverdue = shelfApplies && now >= "15:00" && !shelfDone;
 
   const closeApplies = open && !!schedule.close;
   const closeDue = closeApplies && now >= closeCheckAt(schedule.close);
   const pddDone = pddListingUploaded(line);
   const stockDone = cainiaoStockUploaded(line);
-  const pddOverdue = closeDue && !pddDone;
-  const stockOverdue = closeDue && !stockDone;
+  const pddOverdue = closeDue && shopDoesPdd(line) && !pddDone;
+  const stockOverdue = closeDue && shopNeedsStock(line) && !stockDone;
 
   const officialOut = history.some((row) => row.type === "out" && !row.voided) || (line.people || []).some((person) => person.clockOut && person.clockOut.kind === "official");
   const closeOutOverdue = open && schedule.close && now >= schedule.close && !officialOut;
@@ -628,20 +643,26 @@ function shopTasks(line) {
   const hoursOverdue = day >= 20 && !hoursDone;
 
   return [
-    { name: "營業時間更改", color: taskLight(hoursDone, hoursOverdue) },
-    { name: "打卡", color: taskLight(clockedIn, clockInOverdue) },
-    { name: "三點前菜鳥上架相", color: taskLight(shelfDone, shelfOverdue) },
-    { name: "收工前拼多多", color: taskLight(pddDone, pddOverdue) },
-    { name: "收工前盤庫", color: taskLight(stockDone, stockOverdue) },
+    { name: "營業時間", color: taskLight(hoursDone, hoursOverdue) },
+    { name: "返工打卡", color: taskLight(clockedIn, clockInOverdue) },
+    { name: "菜鳥入庫", color: shopDoesCainiao(line) ? taskLight(shelfDone, shelfOverdue) : "grey" },
+    { name: "收工前拼多多入庫", color: shopDoesPdd(line) ? taskLight(pddDone, pddOverdue) : "grey" },
+    { name: "收工前菜鳥盤庫", color: shopNeedsStock(line) ? taskLight(stockDone, stockOverdue) : "grey" },
     { name: "收工打卡", color: taskLight(officialOut, closeOutOverdue) },
   ];
 }
 
+function noticeSent(line, names) {
+  return names.some((name) => line.taskNotices && line.taskNotices[name] && line.taskNotices[name].sent);
+}
+
 function taskNotified(line, taskName) {
-  const recorded = (line.taskNotices || {})[taskName];
-  if (recorded && recorded.sent) return true;
-  if (taskName === "三點前菜鳥上架相" && line.taskNotices && line.taskNotices["三點前上相"] && line.taskNotices["三點前上相"].sent) return true;
-  if (taskName === "收工前盤庫" && line.taskNotices && line.taskNotices["收工前上相"] && line.taskNotices["收工前上相"].sent) return true;
+  if (noticeSent(line, [taskName])) return true;
+  if (taskName === "營業時間" && noticeSent(line, ["營業時間更改"])) return true;
+  if (taskName === "返工打卡" && noticeSent(line, ["打卡"])) return true;
+  if (taskName === "菜鳥入庫" && noticeSent(line, ["三點前菜鳥上架相", "三點前上相"])) return true;
+  if (taskName === "收工前拼多多入庫" && noticeSent(line, ["收工前拼多多"])) return true;
+  if (taskName === "收工前菜鳥盤庫" && noticeSent(line, ["收工前盤庫", "收工前上相"])) return true;
   return false;
 }
 

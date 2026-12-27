@@ -87,24 +87,24 @@ test("owner board marks only red unfinished tasks, and a recorded alert clears t
 
     response = await call(app.port, "GET", "/api/state", null, ownerCookie);
     const afterClock = response.data.lines.find((row) => row.id === "d69");
-    assert.equal(afterClock.taskNotices["打卡"].sent, true);
+    assert.equal(afterClock.taskNotices["返工打卡"].sent, true);
     assert.equal(afterClock.closingCheck.sent, false);
 
     const closing = await call(
       app.port,
       "POST",
       "/api/task-notice",
-      { lineId: "d69", task: "收工前盤庫" },
+      { lineId: "d69", task: "收工前菜鳥盤庫" },
       ownerCookie
     );
     assert.equal(closing.status, 200);
     const afterClosePhoto = closing.data.state.lines.find((row) => row.id === "d69");
-    assert.equal(afterClosePhoto.taskNotices["收工前盤庫"].sent, true);
+    assert.equal(afterClosePhoto.taskNotices["收工前菜鳥盤庫"].sent, true);
     assert.equal(afterClosePhoto.closingCheck.sent, true);
 
     const nextDay = await call(app.port, "POST", "/api/clock", { date: "2026-12-28", time: "09:00" }, ownerCookie);
     const fresh = nextDay.data.state.lines.find((row) => row.id === "d69");
-    assert.equal(fresh.taskNotices["打卡"], undefined);
+    assert.equal(fresh.taskNotices["返工打卡"], undefined);
     assert.equal(fresh.closingCheck.sent, false);
   } finally {
     if (previous == null) delete process.env.NOTICE_SENT_TOKEN;
