@@ -51,27 +51,33 @@ test("extra 白田 password merges without changing existing AUTH_JSON shops or 
   const seeded = await start({ port: 0, dataDir: seedDir });
   await new Promise((resolve) => seeded.server.close(resolve));
   const original = JSON.parse(fs.readFileSync(path.join(seedDir, "auth.json"), "utf8"));
-  original.shops = original.shops.filter((shop) => shop.username !== "shop-baitian");
+  original.shops = original.shops.filter((shop) => shop.username !== "shop-paktin" && shop.username !== "shop-baitian");
   const ownerBefore = JSON.stringify(original.owner);
   const shopsBefore = JSON.stringify(original.shops);
-  const extraPassword = "BaitianTest9";
+  const extraPassword = "PakTinTest9";
   const app = await start({
     port: 0,
     dataDir: dir,
     authJson: JSON.stringify(original),
     authRequired: true,
-    baitianPassword: extraPassword,
+    paktinPassword: extraPassword,
   });
   try {
     const login = await fetch(`http://127.0.0.1:${app.port}/api/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ portal: "shop", username: "shop-baitian", password: extraPassword }),
+      body: JSON.stringify({ portal: "shop", username: "shop-paktin", password: extraPassword }),
     });
     assert.equal(login.status, 200);
     const session = await login.json();
     assert.equal(session.session.role, "shop");
-    assert.deepEqual(session.session.lineIds, ["baitian"]);
+    assert.deepEqual(session.session.lineIds, ["paktin"]);
+    const oldName = await fetch(`http://127.0.0.1:${app.port}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ portal: "shop", username: "shop-baitian", password: extraPassword }),
+    });
+    assert.equal(oldName.status, 401);
 
     const existing = original.shops[0];
     const existingLogin = await fetch(`http://127.0.0.1:${app.port}/api/login`, {

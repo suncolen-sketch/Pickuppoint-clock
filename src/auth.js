@@ -136,15 +136,16 @@ function authJsonFrom(options = {}) {
   return (process.env.AUTH_JSON || "").trim();
 }
 
-function baitianPasswordFrom(options = {}) {
+function paktinPasswordFrom(options = {}) {
+  if (options.paktinPassword) return String(options.paktinPassword).trim();
   if (options.baitianPassword) return String(options.baitianPassword).trim();
-  return (process.env.SHOP_BAITIAN_PASSWORD || "").trim();
+  return (process.env.SHOP_PAKTIN_PASSWORD || process.env.SHOP_BAITIAN_PASSWORD || "").trim();
 }
 
-function extraBaitianShop(options = {}) {
-  const password = baitianPasswordFrom(options);
+function extraPaktinShop(options = {}) {
+  const password = paktinPasswordFrom(options);
   if (!password) return null;
-  const account = shopAccounts().find((row) => row.id === "baitian");
+  const account = shopAccounts().find((row) => row.id === "paktin");
   if (!account) return null;
   return {
     id: account.id,
@@ -158,10 +159,12 @@ function extraBaitianShop(options = {}) {
 
 function withExtraShops(stored, options = {}) {
   if (!stored || stored.locked) return stored;
-  const extra = extraBaitianShop(options);
+  const extra = extraPaktinShop(options);
   if (!extra) return stored;
   const shops = Array.isArray(stored.shops) ? stored.shops.slice() : [];
-  if (shops.some((shop) => shop.username === extra.username || shop.id === extra.id)) return stored;
+  if (shops.some((shop) => shop.username === extra.username || shop.id === extra.id || shop.username === "shop-baitian" || shop.id === "baitian")) {
+    return stored;
+  }
   shops.push(extra);
   return { ...stored, shops };
 }

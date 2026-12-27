@@ -197,7 +197,7 @@ const LINES = [
     holidayNote: "公眾假期休息",
   },
   {
-    id: "baitian",
+    id: "paktin",
     code: "",
     name: "白田街市自提點",
     place: "白田街市",

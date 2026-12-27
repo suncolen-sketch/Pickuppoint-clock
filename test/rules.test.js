@@ -288,13 +288,13 @@ test("unknown hours and paused shops never enter the daily warning list", () => 
   assert.equal(view.unknown.length, 7);
   assert.equal(view.paused.length, 3);
   assert.equal(view.lines.length, 17);
-  assert.ok(view.lines.some((row) => row.id === "baitian" && row.code === "" && row.name === "白田街市自提點"));
+  assert.ok(view.lines.some((row) => row.id === "paktin" && row.code === "" && row.name === "白田街市自提點"));
   assert.equal(view.paused.some((row) => row.id === "pdd-leemuk" || row.id === "fulai" || row.id === "federal"), true);
   assert.equal(view.unknown.some((row) => row.id === "pdd-cheongning"), true);
 });
 
 test("白田街市自提點 opens on 2026-12-28 with weekday hours and Sunday/holiday rest", () => {
-  const line = getLine("baitian");
+  const line = getLine("paktin");
   assert.equal(line.code, "");
   assert.equal(line.group, "active");
   assert.equal(line.weekday.open, "14:00");
