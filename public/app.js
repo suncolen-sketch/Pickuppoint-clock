@@ -677,8 +677,29 @@ function shopCell(line) {
   return `<article class="shop-cell"><button class="shop-cell-head" data-action="toggle" data-id="${esc(line.id)}"><h3>${esc(line.title)}</h3>${tasks}</button>${open ? `<div class="shop-cell-more">${cardBody(line)}</div>` : ""}</article>`;
 }
 
+function unfinishedRedTasks(line) {
+  return shopTasks(line).filter((task) => task.color === "red" && task.name !== "營業時間");
+}
+
+function unfinishedSummary() {
+  const rows = boardLines()
+    .map((line) => ({ line, tasks: unfinishedRedTasks(line) }))
+    .filter((row) => row.tasks.length);
+  const when = (state.clock && state.clock.label) || "今日";
+  if (!rows.length) {
+    return `<section class="unfinished-summary"><p class="kicker">今日未完成</p><h2>監察舖頭紅燈</h2><p class="hint">${esc(when)}。今日監察舖頭冇未完成嘅紅燈。營業時間唔列入。</p></section>`;
+  }
+  const items = rows
+    .map((row) => {
+      const names = row.tasks.map((task) => esc(task.name)).join("、");
+      return `<li><button class="unfinished-shop" data-action="toggle" data-id="${esc(row.line.id)}"><strong>${esc(row.line.title)}</strong><span>${names}</span></button></li>`;
+    })
+    .join("");
+  return `<section class="unfinished-summary"><p class="kicker">今日未完成</p><h2>監察舖頭紅燈</h2><p class="hint">${esc(when)}。只列已經到期、未影相亦未打卡嘅紅燈。黃燈同營業時間唔列入。</p><ul>${items}</ul></section>`;
+}
+
 function board() {
-  return `<section class="shop-grid">${boardLines().map(shopCell).join("")}</section>`;
+  return `${unfinishedSummary()}<section class="shop-grid">${boardLines().map(shopCell).join("")}</section>`;
 }
 
 function noteCard(note) {
@@ -743,7 +764,7 @@ function rosterRows(lineId) {
 }
 
 function openQuestions() {
-  return `<details class="panel pad"><summary>假設，等 Sun 確認</summary><ul class="hint"><li>公眾假期「照常」而家跟星期一至六，唔跟星期日。</li><li>星期六跟星期一至六。星期日用星期日時間，唔當公眾假期。</li><li>有今日當值先按每個人嘅上班時間警示；冇名單就按開門，見到任何人打卡就停。</li><li>老闆豁免之後唔再發新警示。遲到分鐘仍然留低。</li><li>落班唔使影相。盤庫係自由填貨品同數量。</li><li>葵芳美芳同時有 R82（有時間）同另一條時間未知，請確認係唔係同一間。</li><li>KO44 屯門只係出糧提過，冇當打卡線。</li><li>方案寫福來邸，Alice 寫福來邨，用福來邨。</li></ul></details>`;
+  return `<details class="panel pad"><summary>假設，等 Sun 確認</summary><ul class="hint"><li>公眾假期「照常」而家跟星期一至六，唔跟星期日。</li><li>星期六跟星期一至六。星期日用星期日時間，唔當公眾假期。</li><li>有今日當值先按每個人嘅上班時間警示；冇名單就按開門，見到任何人打卡就停。</li><li>老闆豁免之後唔再發新警示。遲到分鐘仍然留低。</li><li>落班唔使影相。盤庫係自由填貨品同數量。</li><li>葵芳美芳用 R82 葵芳美芳自提點。</li><li>KO44 屯門只係出糧提過，冇當打卡線。</li><li>方案寫福來邸，Alice 寫福來邨，用福來邨。</li></ul></details>`;
 }
 
 function nav() {

@@ -19,9 +19,12 @@ test("published function serves the clock-in login page at /", async () => {
     assert.equal(body.federalShop.name, "長沙灣聯邦廣場自提點");
     assert.equal(body.federalShop.code, "");
     assert.deepEqual(body.pausedIds, ["fulai"]);
-    assert.deepEqual(body.unknownIds, ["meifang-unknown"]);
+    assert.deepEqual(body.unknownIds, []);
     assert.deepEqual(body.removedIdsPresent, []);
     assert.equal(body.r74Shop.code, "R74");
+    assert.equal(body.r82Shop.code, "R82");
+    assert.equal(body.r82Shop.name, "葵芳美芳自提點");
+    assert.equal(body.r82Shop.group, "active");
     assert.equal(body.pakTinShop.username, "shop-paktin");
     const web = await handleWeb(new Request("https://example.test/"));
     assert.equal(web.status, 200);

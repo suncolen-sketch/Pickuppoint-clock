@@ -231,15 +231,6 @@ const LINES = [
     holiday: { type: "closed" },
     holidayNote: "星期日及公眾假期休息",
   },
-  {
-    id: "meifang-unknown",
-    code: "",
-    name: "葵芳美芳自提點（無代碼群）",
-    place: "葵芳",
-    group: "unknown",
-    unknownNote:
-      "Alice 將「葵芳美芳自提點」再列喺時間未知。R82 葵芳美芳自提點係另一條有開門時間嘅監察線。請 Sun 確認係唔係同一間。",
-  },
 ];
 
 function lineTitle(line) {

@@ -80,6 +80,7 @@ async function handle(app, req, res) {
       const pakTin = getLine("paktin");
       const federal = getLine("federal");
       const r74 = getLine("r74");
+      const r82 = getLine("r82");
       return json(res, 200, {
         ok: true,
         pakTinShop: pakTin
@@ -97,9 +98,10 @@ async function handle(app, req, res) {
             }
           : null,
         r74Shop: r74 ? { id: r74.id, name: r74.name, code: r74.code, group: r74.group } : null,
+        r82Shop: r82 ? { id: r82.id, name: r82.name, code: r82.code, group: r82.group } : null,
         pausedIds: LINES.filter((line) => line.group === "paused").map((line) => line.id),
         unknownIds: LINES.filter((line) => line.group === "unknown").map((line) => line.id),
-        removedIdsPresent: ["r75", "t52", "t52-store", "t55", "w58", "pdd-cheongning", "pdd-leemuk"].filter((id) =>
+        removedIdsPresent: ["r75", "t52", "t52-store", "t55", "w58", "pdd-cheongning", "pdd-leemuk", "meifang-unknown"].filter((id) =>
           LINES.some((line) => line.id === id)
         ),
       });
