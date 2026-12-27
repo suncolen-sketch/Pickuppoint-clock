@@ -171,6 +171,8 @@ test("closing uploads keep photoKind and stocktake photos for the boss lights", 
   assert.doesNotMatch(appJs, /name: "收工前上相"/);
   assert.match(appJs, /row\.photoKind === "pdd"/);
   assert.match(appJs, /row\.type === "stocktake"/);
+  assert.match(appJs, /row\.photoKind !== "pdd"/);
+  assert.match(appJs, /clockInExempted/);
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pick-close-"));
   const app = await start({ port: 0, dataDir: dir });

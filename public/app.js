@@ -182,7 +182,7 @@ function header() {
   if (alerts) badgeBits.push(`${alerts} 個警示`);
   const badge = badgeBits.length ? `<span class="badge">${badgeBits.join(" · ")}</span>` : "";
   const logout = session ? `<button class="tiny" data-action="logout">登出</button>` : "";
-  const preview = `<p class="ribbon">預覽畫面，未上線。收工前拼多多同收工前盤庫兩盞燈，對應舖頭上載嘅相。</p>`;
+  const preview = `<p class="ribbon">預覽畫面，未上線。燈跟已上載嘅相，X52 用嚟對。</p>`;
   return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div>${preview}</header>`;
 }
 
@@ -580,8 +580,24 @@ function pddListingUploaded(line) {
   return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "delivery" && row.photoKind === "pdd");
 }
 
+function cainiaoListingUploaded(line) {
+  return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "delivery" && row.photoKind !== "pdd");
+}
+
 function cainiaoStockUploaded(line) {
   return (line.history || []).some((row) => uploadedPhoto(row) && row.type === "stocktake");
+}
+
+function clockInExempted(line) {
+  return (line.people || []).some((person) => person.exempted);
+}
+
+function closeCheckAt(close) {
+  const parts = String(close || "").split(":");
+  if (parts.length < 2) return "";
+  const total = Number(parts[0]) * 60 + Number(parts[1]) - 25;
+  const norm = ((total % 1440) + 1440) % 1440;
+  return `${String(Math.floor(norm / 60)).padStart(2, "0")}:${String(norm % 60).padStart(2, "0")}`;
 }
 
 function shopTasks(line) {
@@ -589,16 +605,16 @@ function shopTasks(line) {
   const schedule = line.schedule || {};
   const open = schedule.kind === "open";
   const history = line.history || [];
-  const clockedIn = history.some((row) => row.type === "in" && !row.voided) || (line.people || []).some((person) => person.clockIn);
+  const clockedIn = history.some((row) => row.type === "in" && !row.voided) || (line.people || []).some((person) => person.clockIn) || clockInExempted(line);
   const start = ((line.people || []).find((person) => person.start) || {}).start || schedule.open;
   const clockInOverdue = open && start && now >= start && !clockedIn;
 
-  const shelfDone = shelfVerdict(line).complete;
-  const shelfApplies = open && line.trialCheckScope !== false;
+  const shelfDone = cainiaoListingUploaded(line);
+  const shelfApplies = open;
   const shelfOverdue = shelfApplies && now >= "15:00" && !shelfDone;
 
-  const closing = line.closingCheck || {};
-  const closeDue = !!closing.applies && !!closing.due;
+  const closeApplies = open && !!schedule.close;
+  const closeDue = closeApplies && now >= closeCheckAt(schedule.close);
   const pddDone = pddListingUploaded(line);
   const stockDone = cainiaoStockUploaded(line);
   const pddOverdue = closeDue && !pddDone;
