@@ -171,6 +171,11 @@ test("closing uploads keep photoKind and stocktake photos for the boss lights", 
   assert.match(appJs, /name: "菜鳥入庫"/);
   assert.match(appJs, /name: "收工前拼多多入庫"/);
   assert.match(appJs, /name: "收工前菜鳥盤庫"/);
+  assert.match(appJs, /function unfinishedSummary/);
+  assert.match(appJs, /task\.color === "red" && task\.name !== "營業時間"/);
+  assert.match(appJs, /今日未完成/);
+  assert.doesNotMatch(appJs, /meifang-unknown/);
+  assert.doesNotMatch(appJs, /葵芳美芳自提點（無代碼群）/);
   assert.doesNotMatch(appJs, /name: "三點前上相"/);
   assert.doesNotMatch(appJs, /name: "收工前上相"/);
   assert.doesNotMatch(appJs, /菜料/);

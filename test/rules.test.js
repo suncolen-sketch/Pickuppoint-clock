@@ -283,17 +283,18 @@ test("unknown hours and paused shops never enter the daily warning list", () => 
   assert.equal(view.lines.some((row) => row.id === "federal"), true);
   assert.equal(view.paused.some((row) => row.id === "federal"), false);
   assert.equal(view.notifications.active.some((note) => note.lineId === "meifang-unknown"), false);
-  assert.equal(view.unknown.length, 1);
+  assert.equal(view.unknown.length, 0);
   assert.equal(view.paused.length, 1);
   assert.equal(view.lines.length, 18);
   assert.ok(view.lines.some((row) => row.id === "paktin" && row.code === "" && row.name === "白田街市自提點"));
   assert.ok(view.paused.some((row) => row.id === "fulai"));
   assert.equal(view.paused.some((row) => row.id === "pdd-leemuk"), false);
   assert.equal(view.unknown.some((row) => row.id === "pdd-cheongning"), false);
-  assert.ok(view.unknown.some((row) => row.id === "meifang-unknown"));
+  assert.equal(view.unknown.some((row) => row.id === "meifang-unknown"), false);
+  assert.equal(view.lines.some((row) => row.id === "meifang-unknown"), false);
   assert.ok(view.lines.some((row) => row.id === "r74" && row.code === "R74"));
   assert.ok(view.lines.some((row) => row.id === "cheongning"));
-  assert.ok(view.lines.some((row) => row.id === "r82"));
+  assert.ok(view.lines.some((row) => row.id === "r82" && row.code === "R82" && row.name === "葵芳美芳自提點"));
 });
 
 test("長沙灣聯邦廣場自提點 is monitored with weekday 17:00–21:00 and Sunday/holiday rest", () => {
