@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
-    "build": "node --check src/server.js && node --check src/auth.js && node --check src/store.js && node --check src/persist.js && node scripts/migrate.js",
+    "build": "node --check src/server.js && node --check src/auth.js && node --check src/store.js && node --check src/persist.js && node --check public/app.js && node scripts/migrate.js",
     "test": "node --test"
   },
   "engines": {

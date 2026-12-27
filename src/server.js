@@ -81,8 +81,12 @@ async function handle(app, req, res) {
       const federal = getLine("federal");
       const r74 = getLine("r74");
       const r82 = getLine("r82");
+      const live = await store.read();
       return json(res, 200, {
         ok: true,
+        persistence: persist.enabled() ? "shared-database" : "server-json",
+        revision: live.revision,
+        recordCount: (live.records || []).length,
         pakTinShop: pakTin
           ? { id: pakTin.id, name: pakTin.name, username: "shop-paktin", group: pakTin.group }
           : null,
@@ -127,7 +131,7 @@ async function handle(app, req, res) {
     if (req.method === "GET" && url.pathname === "/api/state") {
       if (!session) return deny(res, 401, "請先登入");
       await ensureClockDay(store);
-      return json(res, 200, stateFor(store, session));
+      return json(res, 200, await stateFor(store, session));
     }
     if (req.method === "GET" && url.pathname === "/demo-photo.svg") {
       if (!session) return deny(res, 401, "請先登入");
@@ -138,7 +142,7 @@ async function handle(app, req, res) {
     }
     if (req.method === "GET" && url.pathname.startsWith("/photos/")) {
       if (!session) return deny(res, 401, "請先登入");
-      return sendPhoto(store, res, url.pathname, session);
+      return await sendPhoto(store, res, url.pathname, session);
     }
     if (req.method === "POST" && url.pathname.startsWith("/api/")) {
       if (!session) return deny(res, 401, "請先登入");
@@ -268,9 +272,9 @@ async function login(auth, req, res, body) {
   return json(res, 200, { ok: true, session: auth.publicSession(session) }, [sessionCookie(token, req)]);
 }
 
-function stateFor(store, session) {
-  const state = buildState(store);
-  attachHoursPhotos(store, state);
+async function stateFor(store, session) {
+  const state = await buildState(store);
+  await attachHoursPhotos(store, state);
   state.session = {
     role: session.role,
     username: session.username,
@@ -325,59 +329,59 @@ async function handlePost(store, pathname, body, session) {
   if (SHOP_ACTIONS.has(pathname)) assertShopLine(session, body.lineId);
   if (pathname === "/api/reset") {
     await store.reset();
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/clock") {
     await store.update((data) => applyClock(store, data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/clock-in") {
     await store.update((data) => addClockIn(store, data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/clock-out") {
     await store.update((data) => addClockOut(data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/stock") {
     await store.update((data) => addStock(data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/delivery") {
     await store.update((data) => addDelivery(store, data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/stock-photo") {
     await store.update((data) => addStockPhoto(store, data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/hours-photo") {
     await store.update((data) => addHoursPhoto(store, data, body, session));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/void") {
     await store.update((data) => voidRecord(data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/exempt") {
     await store.update((data) => setExempt(data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/confirm") {
     await store.update((data) => setConfirm(data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/roster") {
     await store.update((data) => setRoster(data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/profile") {
     await store.update((data) => setProfile(data, body));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   if (pathname === "/api/task-notice") {
     await store.update((data) => recordTaskNotice(data, body, "owner"));
-    return { ok: true, state: stateFor(store, session) };
+    return { ok: true, state: await stateFor(store, session) };
   }
   const error = new Error("搵唔到呢個動作");
   error.status = 404;
@@ -577,8 +581,8 @@ function noticesForLine(data, lineId, date) {
   return map;
 }
 
-function attachTaskNotices(store, view) {
-  const data = store.read();
+async function attachTaskNotices(store, view) {
+  const data = await store.read();
   const date = view.now.date;
   for (const line of [...(view.lines || []), ...(view.paused || []), ...(view.unknown || [])]) {
     line.taskNotices = noticesForLine(data, line.id, date);
@@ -622,21 +626,22 @@ function attachClosingChecks(view) {
   for (const line of view.unknown || []) line.closingCheck = { applies: false, status: "skip", reason: "時間未知，冇關門時間，唔估關門時間，唔列入未達標" };
 }
 
-function buildState(store) {
-  const data = store.read();
+async function buildState(store) {
+  const data = await store.read();
+  if (store.hydratePhotos) await store.hydratePhotos(data);
   const now = currentInstant(data);
   const view = evaluate(data, now);
   annotateShelfChecks(store, view);
   annotateStockChecks(store, view);
   attachClosingChecks(view);
-  attachTaskNotices(store, view);
+  await attachTaskNotices(store, view);
   for (const line of [...(view.lines || []), ...(view.paused || []), ...(view.unknown || [])]) {
     line.trialCheckScope = inTrialCheckScope(line);
   }
   return {
     revision: data.revision,
     trial: true,
-    persistence: "server-json",
+    persistence: persist.enabled() ? "shared-database" : "server-json",
     clock: {
       mode: data.clock.mode,
       iso: now.toISOString(),
@@ -776,8 +781,8 @@ async function addStockPhoto(storeApi, data, body) {
   });
 }
 
-function attachHoursPhotos(store, state) {
-  const rows = store.read().hoursPhotos || [];
+async function attachHoursPhotos(store, state) {
+  const rows = (await store.read()).hoursPhotos || [];
   for (const group of [state.lines, state.paused, state.unknown]) {
     for (const line of group || []) {
       const latest = {};
@@ -1015,12 +1020,13 @@ async function savePhoto(storeApi, dataUrl) {
   return `/photos/${name}`;
 }
 
-function sendPhoto(storeApi, res, pathname, session) {
+async function sendPhoto(storeApi, res, pathname, session) {
   const name = path.basename(pathname);
   if (!/^[\w.-]+$/.test(name)) {
     json(res, 400, { error: "相片路徑無效" });
     return;
   }
+  if (storeApi.ensurePhotoLocal) await storeApi.ensurePhotoLocal(name);
   const file = path.join(storeApi.photoDir, name);
   if (!file.startsWith(storeApi.photoDir) || !fs.existsSync(file)) {
     json(res, 404, { error: "搵唔到相片" });
@@ -1028,7 +1034,7 @@ function sendPhoto(storeApi, res, pathname, session) {
   }
   if (session && session.role === "shop") {
     const photoPath = `/photos/${name}`;
-    const data = storeApi.read();
+    const data = await storeApi.read();
     const ownerLine =
       data.records.find((row) => row.photo === photoPath) ||
       (data.hoursPhotos || []).find((row) => row.photo === photoPath);
