@@ -586,7 +586,7 @@ function shopCell(line) {
   const open = openCards.has(line.id);
   const tasks = shopTasks(line)
     .map((task) => {
-      const bang = task.color !== "green" && !taskNotified(line, task.name) ? `<span class="bang" aria-label="未通知">!</span>` : "";
+      const bang = task.color === "red" && !taskNotified(line, task.name) ? `<span class="bang" aria-label="未通知">!</span>` : "";
       return `<div class="task-row"><span>${esc(task.name)}</span><span class="task-status"><span class="light ${task.color}" title="${esc(task.color)}"></span>${bang}</span></div>`;
     })
     .join("");
