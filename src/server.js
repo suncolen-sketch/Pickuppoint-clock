@@ -453,20 +453,12 @@ function shiftTime(hhmmText, delta) {
   return `${String(Math.floor(norm / 60)).padStart(2, "0")}:${String(norm % 60).padStart(2, "0")}`;
 }
 
-// Colleague trial scope: only R73 石蔭自提點 is judged by the 3pm shelf-photo check
-// and the closing-minus-25 菜鳥盤庫 check. Other shops stay in the app with their
-// accounts and records, but are not judged and are not notification targets.
-const TRIAL_CHECK_LINE_IDS = ["r73", "d69"];
-
 function inTrialCheckScope(line) {
-  return TRIAL_CHECK_LINE_IDS.includes(line.id);
+  return line.group !== "paused" && line.group !== "unknown";
 }
 
 function closingCheckFor(line, nowTime) {
   const schedule = line.schedule || {};
-  if (!inTrialCheckScope(line)) {
-    return { applies: false, status: "out-of-scope", outOfScope: true, reason: "唔喺今次試用範圍，今次只核 R73 石蔭自提點同 D69 西九龍中心自提點" };
-  }
   if (line.group === "paused") return { applies: false, status: "skip", reason: "暫停跟，唔使交菜鳥盤庫相" };
   if (line.group === "unknown" || schedule.kind === "unknown") {
     return { applies: false, status: "skip", reason: "時間未知，冇關門時間，唔估關門時間，唔列入未達標" };
@@ -630,7 +622,7 @@ function buildState(store) {
     staffProfiles: data.staffProfiles,
     roster: data.roster.filter((row) => row.date === view.now.date),
     holidays: listHolidays(),
-    trialCheckScope: TRIAL_CHECK_LINE_IDS.slice(),
+    trialCheckScope: (view.lines || []).map((line) => line.id),
     phase2: ["入貨", "拼多多", "通知舖頭"],
   };
 }

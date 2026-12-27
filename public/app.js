@@ -402,8 +402,7 @@ function shelfReview(lines) {
   const clock = (state && state.clock) || {};
   const time = clock.time || "";
   const before = !time || time < "15:00";
-  const outside = (lines || []).filter((line) => line.trialCheckScope === false);
-  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown" && line.trialCheckScope !== false);
+  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown");
   const due = scoped.filter((line) => !line.schedule || line.schedule.kind !== "closed");
   const missing = due.filter((line) => !shelfVerdict(line).complete);
   const when = before
@@ -438,17 +437,14 @@ function shelfReview(lines) {
   } else {
     notice = `<p class="hint">三點核對：要交相嘅舖頭都已交齊，唔使通知 Alice。</p>`;
   }
-  const scopeNote = `<p class="hint">試用範圍：今次核 R73 石蔭自提點同 D69 西九龍中心自提點。其他舖頭唔列入未交齊，亦唔做通知對象。</p>`;
-  const outsideNote = outside.length && !scoped.length ? `<p class="hint">呢間唔喺今次試用範圍，唔核上架相，唔當未交齊。</p>` : "";
-  if (!scoped.length) return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p>${scopeNote}${outsideNote}</section>`;
-  return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p>${scopeNote}<p class="hint">${when}</p>${notice}${blocks}</section>`;
+  if (!scoped.length) return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p><p class="hint">今日冇要核上架相嘅監察舖頭。</p></section>`;
+  return `<section class="panel pad"><p class="kicker">三點前檢查上架相</p><p class="hint">${when}</p>${notice}${blocks}</section>`;
 }
 
 function closingReview(lines) {
   const clock = (state && state.clock) || {};
   const time = clock.time || "";
-  const outside = (lines || []).filter((line) => line.trialCheckScope === false);
-  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown" && line.trialCheckScope !== false);
+  const scoped = (lines || []).filter((line) => line.group !== "paused" && line.group !== "unknown");
   const applicable = scoped.filter((line) => line.closingCheck && line.closingCheck.applies);
   const skipped = scoped.filter((line) => !line.closingCheck || !line.closingCheck.applies);
   const dueLines = applicable.filter((line) => line.closingCheck.due);
@@ -508,11 +504,10 @@ function closingReview(lines) {
     return `<div class="block"><p><strong>${esc(line.title)}</strong>${when ? ` · ${esc(when)}` : ""} · ${esc(status)}</p>${imgs}</div>`;
   }).join("");
   const skipNote = skipped.length && !single ? `<p class="hint">今日休息或者冇關門時間，唔當欠相：${skipped.map((line) => esc(line.title)).join("、")}</p>` : "";
-  const scopeNote = `<p class="hint">試用範圍：今次只核 R73 石蔭自提點同 D69 西九龍中心自提點。其他舖頭唔列入未達標，亦唔做通知對象。</p>`;
-  if (!scoped.length && outside.length) {
-    return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p>${scopeNote}<p class="hint">呢間唔喺今次試用範圍，唔核菜鳥盤庫相，唔當未達標。</p></section>`;
+  if (!scoped.length) {
+    return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p><p class="hint">今日冇要核菜鳥盤庫相嘅監察舖頭。</p></section>`;
   }
-  return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p>${scopeNote}${notice}${skipNote}${blocks}</section>`;
+  return `<section class="panel pad"><p class="kicker">收工前檢查菜鳥盤庫相</p>${notice}${skipNote}${blocks}</section>`;
 }
 
 function historyBlock(line) {
@@ -599,7 +594,7 @@ function closeCheckAt(close) {
   return `${String(Math.floor(norm / 60)).padStart(2, "0")}:${String(norm % 60).padStart(2, "0")}`;
 }
 
-const CAINIAO_ONLY_LINES = new Set(["r74", "r82", "t80", "t87", "w32-store", "w32-pickup"]);
+const CAINIAO_ONLY_LINES = new Set(["r82", "t80", "t87", "w32-store", "w32-pickup"]);
 const PDD_ONLY_LINES = new Set(["cheongning", "pdd-leemuk", "federal"]);
 const NO_STOCK_LINES = new Set(["w32-store"]);
 const NO_CAINIAO_INBOUND_LINES = new Set(["w32-store"]);
