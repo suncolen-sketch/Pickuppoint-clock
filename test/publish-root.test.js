@@ -12,6 +12,17 @@ test("published function serves the clock-in login page at /", async () => {
     const page = await fetch(`http://127.0.0.1:${app.port}/`);
     assert.equal(page.status, 200);
     assert.match(await page.text(), /自提點打卡/);
+    const health = await fetch(`http://127.0.0.1:${app.port}/api/health`);
+    assert.equal(health.status, 200);
+    const body = await health.json();
+    assert.equal(body.federalShop.group, "active");
+    assert.equal(body.federalShop.name, "長沙灣聯邦廣場自提點");
+    assert.equal(body.federalShop.code, "");
+    assert.deepEqual(body.pausedIds, ["fulai"]);
+    assert.deepEqual(body.unknownIds, ["meifang-unknown"]);
+    assert.deepEqual(body.removedIdsPresent, []);
+    assert.equal(body.r74Shop.code, "R74");
+    assert.equal(body.pakTinShop.username, "shop-paktin");
     const web = await handleWeb(new Request("https://example.test/"));
     assert.equal(web.status, 200);
     assert.match(await web.text(), /自提點打卡/);
