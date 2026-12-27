@@ -64,6 +64,7 @@ async function createStore(dataDir) {
       confirmations: story.confirmations,
       seededDates: [today],
       hoursPhotos: [],
+      taskNotices: [],
     };
   }
 
@@ -75,6 +76,7 @@ async function createStore(dataDir) {
     data.confirmations = data.confirmations || [];
     data.seededDates = data.seededDates || [];
     data.hoursPhotos = data.hoursPhotos || [];
+    data.taskNotices = data.taskNotices || [];
     data.revision = data.revision || 1;
     if (!data.staffProfiles.some((row) => row.lineId === "w32-pickup" && row.name === "Amy")) {
       data.staffProfiles.push(amyProfile());

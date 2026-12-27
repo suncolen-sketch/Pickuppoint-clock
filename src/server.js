@@ -88,6 +88,13 @@ async function handle(app, req, res) {
       await auth.logout(parseCookies(req.headers.cookie).spc_session);
       return json(res, 200, { ok: true }, [clearCookie()]);
     }
+    if (req.method === "POST" && url.pathname === "/api/notice-sent") {
+      const body = await readBody(req);
+      if (!noticeToken()) return deny(res, 503, "未設定通知紀錄");
+      if (!tokenOk(readNoticeToken(req, body))) return deny(res, 401, "通知紀錄權限唔啱");
+      await store.update((data) => recordTaskNotice(data, body, "whatsapp"));
+      return json(res, 200, { ok: true });
+    }
     if (req.method === "GET" && url.pathname === "/api/state") {
       if (!session) return deny(res, 401, "請先登入");
       await ensureClockDay(store);
@@ -208,6 +215,7 @@ const OWNER_ACTIONS = new Set([
   "/api/confirm",
   "/api/roster",
   "/api/profile",
+  "/api/task-notice",
 ]);
 const SHOP_ACTIONS = new Set(["/api/clock-in", "/api/clock-out", "/api/stock", "/api/delivery", "/api/stock-photo", "/api/hours-photo"]);
 
@@ -336,6 +344,10 @@ async function handlePost(store, pathname, body, session) {
   }
   if (pathname === "/api/profile") {
     await store.update((data) => setProfile(data, body));
+    return { ok: true, state: stateFor(store, session) };
+  }
+  if (pathname === "/api/task-notice") {
+    await store.update((data) => recordTaskNotice(data, body, "owner"));
     return { ok: true, state: stateFor(store, session) };
   }
   const error = new Error("搵唔到呢個動作");
@@ -504,6 +516,70 @@ function closingCheckFor(line, nowTime) {
   };
 }
 
+const BOARD_TASKS = ["營業時間更改", "打卡", "三點前上相", "收工前上相", "收工打卡"];
+
+function noticeToken() {
+  return (process.env.NOTICE_SENT_TOKEN || "").trim();
+}
+
+function tokenOk(given) {
+  const expected = noticeToken();
+  if (!expected) return false;
+  const left = Buffer.from(String(given || ""));
+  const right = Buffer.from(expected);
+  if (left.length !== right.length) return false;
+  return require("crypto").timingSafeEqual(left, right);
+}
+
+function readNoticeToken(req, body) {
+  const header = String((req && req.headers && (req.headers.authorization || req.headers["x-notice-token"])) || "");
+  if (header.toLowerCase().startsWith("bearer ")) return header.slice(7).trim();
+  if (header) return header.trim();
+  return String((body && (body.token || body.noticeToken)) || "").trim();
+}
+
+function noticesForLine(data, lineId, date) {
+  const map = {};
+  for (const row of data.taskNotices || []) {
+    if (row.lineId !== lineId || row.date !== date || !row.sent) continue;
+    map[row.task] = { sent: true, at: row.at || null };
+  }
+  return map;
+}
+
+function attachTaskNotices(store, view) {
+  const data = store.read();
+  const date = view.now.date;
+  for (const line of [...(view.lines || []), ...(view.paused || []), ...(view.unknown || [])]) {
+    line.taskNotices = noticesForLine(data, line.id, date);
+    if (line.closingCheck) {
+      line.closingCheck.sent = !!(line.taskNotices["收工前上相"] && line.taskNotices["收工前上相"].sent);
+    }
+  }
+}
+
+function recordTaskNotice(data, body, source) {
+  const line = getLine(body.lineId);
+  if (!line) throw new Error("搵唔到呢間舖");
+  const task = String(body.task || "").trim();
+  if (!BOARD_TASKS.includes(task)) throw new Error("唔知呢項係邊個燈");
+  const now = currentInstant(data);
+  const date = zonedParts(now).date;
+  data.taskNotices = data.taskNotices || [];
+  data.taskNotices = data.taskNotices.filter(
+    (row) => !(row.lineId === line.id && row.date === date && row.task === task)
+  );
+  data.taskNotices.push({
+    id: randomUUID(),
+    date,
+    lineId: line.id,
+    task,
+    sent: true,
+    at: now.toISOString(),
+    source: source || "recorded",
+  });
+}
+
 function attachClosingChecks(view) {
   const nowTime = view.now.time;
   for (const line of view.lines || []) line.closingCheck = closingCheckFor(line, nowTime);
@@ -518,6 +594,7 @@ function buildState(store) {
   annotateShelfChecks(store, view);
   annotateStockChecks(store, view);
   attachClosingChecks(view);
+  attachTaskNotices(store, view);
   for (const line of [...(view.lines || []), ...(view.paused || []), ...(view.unknown || [])]) {
     line.trialCheckScope = inTrialCheckScope(line);
   }
