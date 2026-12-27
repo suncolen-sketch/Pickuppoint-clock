@@ -176,6 +176,7 @@ test("closing uploads keep photoKind and stocktake photos for the boss lights", 
   assert.doesNotMatch(appJs, /菜料/);
   assert.match(appJs, /CAINIAO_ONLY_LINES/);
   assert.match(appJs, /PDD_ONLY_LINES/);
+  assert.match(appJs, /NO_CAINIAO_INBOUND_LINES/);
   assert.match(appJs, /: "grey"/);
   assert.match(appJs, /row\.photoKind === "pdd"/);
   assert.match(appJs, /row\.type === "stocktake"/);

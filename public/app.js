@@ -602,6 +602,7 @@ function closeCheckAt(close) {
 const CAINIAO_ONLY_LINES = new Set(["r74", "r82", "t80", "t87", "w32-store", "w32-pickup"]);
 const PDD_ONLY_LINES = new Set(["cheongning", "pdd-leemuk", "federal"]);
 const NO_STOCK_LINES = new Set(["w32-store"]);
+const NO_CAINIAO_INBOUND_LINES = new Set(["w32-store"]);
 
 function shopDoesCainiao(line) {
   return !PDD_ONLY_LINES.has(line.id);
@@ -609,6 +610,10 @@ function shopDoesCainiao(line) {
 
 function shopDoesPdd(line) {
   return !CAINIAO_ONLY_LINES.has(line.id);
+}
+
+function shopNeedsCainiaoInbound(line) {
+  return shopDoesCainiao(line) && !NO_CAINIAO_INBOUND_LINES.has(line.id);
 }
 
 function shopNeedsStock(line) {
@@ -625,7 +630,7 @@ function shopTasks(line) {
   const clockInOverdue = open && start && now >= start && !clockedIn;
 
   const shelfDone = cainiaoListingUploaded(line);
-  const shelfApplies = open && shopDoesCainiao(line);
+  const shelfApplies = open && shopNeedsCainiaoInbound(line);
   const shelfOverdue = shelfApplies && now >= "15:00" && !shelfDone;
 
   const closeApplies = open && !!schedule.close;
@@ -645,7 +650,7 @@ function shopTasks(line) {
   return [
     { name: "營業時間", color: taskLight(hoursDone, hoursOverdue) },
     { name: "返工打卡", color: taskLight(clockedIn, clockInOverdue) },
-    { name: "菜鳥入庫", color: shopDoesCainiao(line) ? taskLight(shelfDone, shelfOverdue) : "grey" },
+    { name: "菜鳥入庫", color: shopNeedsCainiaoInbound(line) ? taskLight(shelfDone, shelfOverdue) : "grey" },
     { name: "收工前拼多多入庫", color: shopDoesPdd(line) ? taskLight(pddDone, pddOverdue) : "grey" },
     { name: "收工前菜鳥盤庫", color: shopNeedsStock(line) ? taskLight(stockDone, stockOverdue) : "grey" },
     { name: "收工打卡", color: taskLight(officialOut, closeOutOverdue) },
