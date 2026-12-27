@@ -4,6 +4,8 @@ const draft = {
   note: "",
   handoverNote: "",
   photo: "",
+  cainiaoPhoto: "",
+  pddPhoto: "",
   stockPhoto: "",
   correctsId: "",
   stock: [{ name: "", qty: "", unit: "件" }],
@@ -48,6 +50,13 @@ const CHIP = {
 };
 
 const TYPE = { in: "上班", out: "正式落班", handover: "提早交接", stock: "盤庫", delivery: "上架完成", stocktake: "菜鳥盤庫相" };
+const PHOTO_PICKERS = {
+  "pick-cainiao-shelf": "cainiao-shelf-lib",
+  "pick-pdd-shelf": "pdd-shelf-lib",
+  "pick-stock-photo": "stock-lib",
+  "pick-library": "cainiao-shelf-lib",
+};
+let pickerOpen = false;
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -173,7 +182,8 @@ function header() {
   if (alerts) badgeBits.push(`${alerts} 個警示`);
   const badge = badgeBits.length ? `<span class="badge">${badgeBits.join(" · ")}</span>` : "";
   const logout = session ? `<button class="tiny" data-action="logout">登出</button>` : "";
-  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div></header>`;
+  const preview = `<p class="ribbon">預覽畫面，未上線。揀完相之後撳完成或者 OK，就會見到確定掣。</p>`;
+  return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div>${preview}</header>`;
 }
 
 function body() {
@@ -288,7 +298,6 @@ function shopForm(line, person) {
     <div class="split"><button class="ghost" data-action="submit-out" data-kind="out">正式落班</button><button class="warn" data-action="submit-out" data-kind="handover">提早交接</button></div>
     <p class="hint">提早交接唔算正式收工。收工遲過 ${esc(line.schedule.close || "關門")} 唔當遲到。</p>
     ${deliveryForm(named)}
-    ${stockForm()}
     ${stockPhotoForm(named)}`;
 }
 
@@ -306,27 +315,43 @@ function personSummary(person) {
 }
 
 
+function photoSlot(named, options) {
+  const preview = draft[options.draftKey]
+    ? `<img class="preview" alt="${esc(options.previewAlt)}" src="${esc(draft[options.draftKey])}"><p class="hint">相已經揀好。撳下面確定掣先會上載。</p><div class="confirm-stack"><button class="primary" data-action="${esc(options.submitAction)}" ${named ? "" : "disabled"}>${esc(options.confirmLabel)}</button><button class="ghost" data-action="${esc(options.clearAction)}">再揀一張</button></div>`
+    : `<button class="ghost upload-btn" data-action="${esc(options.pickAction)}" ${named ? "" : "disabled"}>${esc(options.pickLabel)}</button>`;
+  return `<div class="upload-card">${preview}</div>`;
+}
+
 function deliveryForm(named) {
-  const preview = draft.photo
-    ? `<img class="preview" alt="上架完成相預覽" src="${esc(draft.photo)}"><div class="split"><button class="primary" data-action="submit-delivery" ${named ? "" : "disabled"}>確認上架完成</button><button class="ghost" data-action="clear-photo">再揀一張</button></div>`
-    : `<button class="ghost" data-action="pick-library" ${named ? "" : "disabled"}>上載相片</button>`;
-  return `<p class="kicker shelf-done">上架完成一定要影相</p>${preview}<input id="lib" class="sr" type="file" accept="image/*">`;
+  return `<p class="kicker shelf-done">上架完成相片</p><p class="hint">要先填今日當值姓名。撳上載之後揀相，再撳完成或者 OK，就會見到確定掣。</p><div class="upload-stack">${photoSlot(named, {
+    draftKey: "cainiaoPhoto",
+    pickAction: "pick-cainiao-shelf",
+    pickLabel: "上載菜鳥上架完成相片",
+    previewAlt: "菜鳥上架完成相預覽",
+    submitAction: "submit-cainiao-shelf",
+    confirmLabel: "確定上載菜鳥上架完成相片",
+    clearAction: "clear-cainiao-shelf",
+  })}${photoSlot(named, {
+    draftKey: "pddPhoto",
+    pickAction: "pick-pdd-shelf",
+    pickLabel: "上載拼多多上架完成相片",
+    previewAlt: "拼多多上架完成相預覽",
+    submitAction: "submit-pdd-shelf",
+    confirmLabel: "確定上載拼多多上架完成相片",
+    clearAction: "clear-pdd-shelf",
+  })}</div>`;
 }
 
 function stockPhotoForm(named) {
-  const preview = draft.stockPhoto
-    ? `<img class="preview" alt="菜鳥盤庫相預覽" src="${esc(draft.stockPhoto)}"><div class="split"><button class="primary" data-action="submit-stock-photo" ${named ? "" : "disabled"}>確認上載菜鳥盤庫相</button><button class="ghost" data-action="clear-stock-photo">再揀一張</button></div>`
-    : `<button class="ghost" data-action="pick-stock-photo" ${named ? "" : "disabled"}>上載菜鳥盤庫相</button>`;
-  return `<p class="kicker">收工前菜鳥入庫盤庫相</p><p class="hint">關門前 25 分鐘要交一張菜鳥入庫盤庫相，相入面要見到盤庫率，95% 或以上先達標。呢張唔使拼多多相。要先填今日當值姓名。</p>${preview}<input id="stock-lib" class="sr" type="file" accept="image/*">`;
-}
-
-function stockForm() {
-  const rows = draft.stock
-    .map(
-      (row, index) => `<div class="grid-2"><input data-bind="stock" data-index="${index}" data-key="name" value="${esc(row.name)}" placeholder="貨品"><input data-bind="stock" data-index="${index}" data-key="qty" value="${esc(row.qty)}" inputmode="decimal" placeholder="數量"><input data-bind="stock" data-index="${index}" data-key="unit" value="${esc(row.unit)}" placeholder="單位"><button class="tiny" data-action="remove-stock" data-index="${index}" type="button">刪</button></div>`
-    )
-    .join("");
-  return `<p class="kicker">盤庫</p><p class="hint">同打卡分開。貨品名單未定，自由填。</p>${rows}<button class="tiny" data-action="add-stock" type="button">加一行</button><label class="field">盤庫備註<input data-bind="stock-note" value="${esc(draft.stockNote)}"></label><button class="ghost" data-action="submit-stock">提交盤庫</button>`;
+  return `<p class="kicker">收工前菜鳥入庫盤庫相</p><p class="hint">關門前 25 分鐘要交一張菜鳥入庫盤庫相，相入面要見到盤庫率，95% 或以上先達標。呢張唔使拼多多相。要先填今日當值姓名。揀完相撳完成或者 OK，就會見到確定掣。</p>${photoSlot(named, {
+    draftKey: "stockPhoto",
+    pickAction: "pick-stock-photo",
+    pickLabel: "上載菜鳥盤庫相",
+    previewAlt: "菜鳥盤庫相預覽",
+    submitAction: "submit-stock-photo",
+    confirmLabel: "確定上載菜鳥盤庫相",
+    clearAction: "clear-stock-photo",
+  })}`;
 }
 
 
@@ -502,7 +527,12 @@ function historyItem(row) {
   const arrivalInfo = arguments.length > 1 && row.countsForLate !== false ? arrivalFor(arguments[1], row) : null;
   const arrival = arrivalInfo && arrivalInfo.due ? `<div class="meta">${esc(arrivalText(arrivalInfo))}</div>` : "";
   const superseded = row.type === "in" && row.countsForLate === false ? `<div class="meta">重複打卡，唔計遲到</div>` : "";
-  return `<li class="${row.voided ? "void" : ""}"><strong>${esc(TYPE[row.type] || row.type)} ${esc(row.time)}</strong> ${esc(row.staffName)} ${row.demo ? '<span class="chip demo">示範資料</span>' : ""} ${row.voided ? `<span class="chip miss">已作廢</span> ${esc(row.voidReason || "")}` : ""}${arrival}${superseded}${row.note ? `<div class="meta">${esc(row.note)}</div>` : ""}${items ? `<div class="meta">${items}</div>` : ""}${row.photo ? `<img class="photo" alt="紀錄相" src="${esc(row.photo)}" data-action="view-photo" data-src="${esc(row.photo)}">` : ""}${row.voided || isShopSession() ? "" : `<div class="field"><input data-bind="void" data-id="${esc(row.id)}" value="${esc(draft.voidReason[row.id] || "")}" placeholder="作廢原因，會留低唔覆蓋"><button class="tiny" data-action="void" data-id="${esc(row.id)}">作廢呢筆</button></div>`}</li>`;
+  const typeLabel = row.type === "delivery" && row.photoKind === "cainiao"
+    ? "菜鳥上架完成"
+    : row.type === "delivery" && row.photoKind === "pdd"
+      ? "拼多多上架完成"
+      : (TYPE[row.type] || row.type);
+  return `<li class="${row.voided ? "void" : ""}"><strong>${esc(typeLabel)} ${esc(row.time)}</strong> ${esc(row.staffName)} ${row.demo ? '<span class="chip demo">示範資料</span>' : ""} ${row.voided ? `<span class="chip miss">已作廢</span> ${esc(row.voidReason || "")}` : ""}${arrival}${superseded}${row.note ? `<div class="meta">${esc(row.note)}</div>` : ""}${items ? `<div class="meta">${items}</div>` : ""}${row.photo ? `<img class="photo" alt="紀錄相" src="${esc(row.photo)}" data-action="view-photo" data-src="${esc(row.photo)}">` : ""}${row.voided || isShopSession() ? "" : `<div class="field"><input data-bind="void" data-id="${esc(row.id)}" value="${esc(draft.voidReason[row.id] || "")}" placeholder="作廢原因，會留低唔覆蓋"><button class="tiny" data-action="void" data-id="${esc(row.id)}">作廢呢筆</button></div>`}</li>`;
 }
 
 function boardLines() {
@@ -697,12 +727,19 @@ document.addEventListener("click", (event) => {
     if (input) input.click();
     return;
   }
-  if (action === "pick-camera" || action === "pick-library") {
-    document.getElementById(action === "pick-camera" ? "cam" : "lib").click();
+  if (PHOTO_PICKERS[action]) {
+    openPhotoPicker(PHOTO_PICKERS[action]);
     return;
   }
   run(() => actions[action](el));
 });
+
+function openPhotoPicker(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  pickerOpen = true;
+  input.click();
+}
 
 document.addEventListener("input", (event) => {
   const el = event.target;
@@ -724,7 +761,7 @@ document.addEventListener("input", (event) => {
   if (bind === "name") {
     draft.name = el.value;
     const ready = !!draft.name.trim();
-    document.querySelectorAll('[data-action="submit-in"], [data-action="submit-delivery"], [data-action="pick-library"]').forEach((btn) => {
+    document.querySelectorAll('[data-action="submit-in"], [data-action="pick-cainiao-shelf"], [data-action="pick-pdd-shelf"], [data-action="pick-stock-photo"], [data-action="submit-cainiao-shelf"], [data-action="submit-pdd-shelf"], [data-action="submit-stock-photo"]').forEach((btn) => {
       btn.disabled = !ready;
     });
   }
@@ -812,6 +849,9 @@ const actions = {
   pick(el) {
     shopId = el.dataset.id;
     draft.photo = "";
+    draft.cainiaoPhoto = "";
+    draft.pddPhoto = "";
+    draft.stockPhoto = "";
     window.scrollTo(0, 0);
   },
   "back-shop"() {
@@ -825,13 +865,19 @@ const actions = {
     else openCards.add(el.dataset.id);
   },
   "pick-camera"() {
-    document.getElementById("cam").click();
+    openPhotoPicker("cainiao-shelf-lib");
   },
   "pick-library"() {
-    document.getElementById("lib").click();
+    openPhotoPicker("cainiao-shelf-lib");
+  },
+  "pick-cainiao-shelf"() {
+    openPhotoPicker("cainiao-shelf-lib");
+  },
+  "pick-pdd-shelf"() {
+    openPhotoPicker("pdd-shelf-lib");
   },
   "pick-stock-photo"() {
-    document.getElementById("stock-lib").click();
+    openPhotoPicker("stock-lib");
   },
   "pick-hours-photo"(el) {
     const input = el.parentElement && el.parentElement.querySelector(".hours-file");
@@ -840,8 +886,15 @@ const actions = {
   "clear-stock-photo"() {
     draft.stockPhoto = "";
   },
+  "clear-cainiao-shelf"() {
+    draft.cainiaoPhoto = "";
+  },
+  "clear-pdd-shelf"() {
+    draft.pddPhoto = "";
+  },
   "clear-photo"() {
     draft.photo = "";
+    draft.cainiaoPhoto = "";
   },
   "close-photo"() {
     draft.viewer = "";
@@ -898,22 +951,27 @@ const actions = {
     });
     toast = kind === "handover" ? "已記提早交接" : "已正式落班";
   },
-  "add-stock"() {
-    draft.stock.push({ name: "", qty: "", unit: "件" });
-  },
-  "remove-stock"(el) {
-    draft.stock.splice(Number(el.dataset.index), 1);
-    if (!draft.stock.length) draft.stock.push({ name: "", qty: "", unit: "件" });
-  },
-  async "submit-delivery"() {
-    if (!draft.photo) throw new Error("上架完成一定要有相");
+  async "submit-cainiao-shelf"() {
+    if (!draft.cainiaoPhoto) throw new Error("菜鳥上架完成一定要有相");
     await post("/api/delivery", {
       lineId: shopId,
       staffName: draft.name,
-      photo: draft.photo,
+      photo: draft.cainiaoPhoto,
+      photoKind: "cainiao",
     });
-    draft.photo = "";
-    toast = "已記上架完成";
+    draft.cainiaoPhoto = "";
+    toast = "已上載菜鳥上架完成相片";
+  },
+  async "submit-pdd-shelf"() {
+    if (!draft.pddPhoto) throw new Error("拼多多上架完成一定要有相");
+    await post("/api/delivery", {
+      lineId: shopId,
+      staffName: draft.name,
+      photo: draft.pddPhoto,
+      photoKind: "pdd",
+    });
+    draft.pddPhoto = "";
+    toast = "已上載拼多多上架完成相片";
   },
   async "submit-stock-photo"() {
     if (!draft.stockPhoto) throw new Error("菜鳥盤庫相一定要有相");
@@ -924,17 +982,6 @@ const actions = {
     });
     draft.stockPhoto = "";
     toast = "已上載菜鳥盤庫相";
-  },
-  async "submit-stock"() {
-    await post("/api/stock", {
-      lineId: shopId,
-      staffName: draft.name,
-      items: draft.stock,
-      note: draft.stockNote,
-    });
-    draft.stock = [{ name: "", qty: "", unit: "件" }];
-    draft.stockNote = "";
-    toast = "已提交盤庫";
   },
   async void(el) {
     const reason = (draft.voidReason[el.dataset.id] || "").trim();
@@ -1001,48 +1048,67 @@ const actions = {
   },
 };
 
+async function takePickedPhoto(input, draftKey) {
+  const file = input.files && input.files[0];
+  pickerOpen = false;
+  input.value = "";
+  if (!file) return;
+  try {
+    draft[draftKey] = await compress(file);
+    errorMsg = "";
+  } catch (error) {
+    errorMsg = error.message;
+  }
+  render();
+}
+
 document.addEventListener("change", async (event) => {
   const input = event.target;
   if (input.classList && input.classList.contains("hours-file")) {
     const hoursFile = input.files && input.files[0];
     const slot = input.dataset.slot;
-    input.value = "";
     if (!hoursFile) return;
     await run(async () => {
       const photo = await compress(hoursFile);
       await post("/api/hours-photo", { lineId: shopId, slot, photo });
       toast = "已上載營業時間相";
     });
+    input.value = "";
+    return;
+  }
+  if (input.id === "cainiao-shelf-lib") {
+    await takePickedPhoto(input, "cainiaoPhoto");
+    return;
+  }
+  if (input.id === "pdd-shelf-lib") {
+    await takePickedPhoto(input, "pddPhoto");
     return;
   }
   if (input.id === "stock-lib") {
-    const stockFile = input.files && input.files[0];
-    input.value = "";
-    if (!stockFile) return;
-    try {
-      draft.stockPhoto = await compress(stockFile);
-      errorMsg = "";
-    } catch (error) {
-      errorMsg = error.message;
-    }
-    render();
-    return;
+    await takePickedPhoto(input, "stockPhoto");
   }
-  if (input.id !== "lib") return;
-  const file = input.files && input.files[0];
-  input.value = "";
-  if (!file) return;
-  try {
-    draft.photo = await compress(file);
-    errorMsg = "";
-  } catch (error) {
-    errorMsg = error.message;
-  }
-  render();
 });
 
+window.addEventListener("focus", () => {
+  if (!pickerOpen) return;
+  setTimeout(() => {
+    if (!pickerOpen) return;
+    const pending = ["cainiao-shelf-lib", "pdd-shelf-lib", "stock-lib"]
+      .map((id) => document.getElementById(id))
+      .find((input) => input && input.files && input.files[0]);
+    if (pending) pending.dispatchEvent(new Event("change", { bubbles: true }));
+    else pickerOpen = false;
+  }, 400);
+});
+
+function looksLikeImage(file) {
+  if (/^image\//.test(file.type || "")) return true;
+  if (/\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(file.name || "")) return true;
+  return !file.type;
+}
+
 function compress(file) {
-  if (!/^image\//.test(file.type) && !/\.hei[cf]$/i.test(file.name)) {
+  if (!looksLikeImage(file)) {
     return Promise.reject(new Error("請上載圖片"));
   }
   if (/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name)) {
@@ -1088,7 +1154,7 @@ load().catch((error) => {
   render();
 });
 setInterval(() => {
-  if (document.hidden || typing() || busy || draft.viewer) return;
+  if (document.hidden || typing() || busy || draft.viewer || pickerOpen) return;
   load().catch(() => {});
 }, 4000);
 

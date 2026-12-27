@@ -391,3 +391,14 @@ details.block summary { cursor: pointer; font-weight: 650; }
   background: var(--bg);
 }
 .hours-upload { width: 100%; }
+
+.upload-stack { display: grid; gap: 10px; margin: 8px 0 16px; }
+.upload-card {
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 10px;
+}
+.upload-btn { width: 100%; }
+.confirm-stack { display: grid; gap: 8px; margin-top: 8px; }
+.confirm-stack .primary, .confirm-stack .ghost { width: 100%; }
+#photo-inputs { display: none; }
