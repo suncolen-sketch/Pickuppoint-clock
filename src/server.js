@@ -705,6 +705,7 @@ async function addDelivery(storeApi, data, body) {
     lineId: line.id,
     staffName: name,
     type: "delivery",
+    photoKind: body.photoKind === "pdd" ? "pdd" : body.photoKind === "cainiao" ? "cainiao" : null,
     at: now.toISOString(),
     photo: saved,
     note: cleanNote(body.note),
