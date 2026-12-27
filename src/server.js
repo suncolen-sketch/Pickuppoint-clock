@@ -516,7 +516,7 @@ function closingCheckFor(line, nowTime) {
   };
 }
 
-const BOARD_TASKS = ["營業時間更改", "打卡", "三點前上相", "收工前拼多多", "收工前盤庫", "收工前上相", "收工打卡"];
+const BOARD_TASKS = ["營業時間更改", "打卡", "三點前菜鳥上架相", "三點前上相", "收工前拼多多", "收工前盤庫", "收工前上相", "收工打卡"];
 
 function noticeToken() {
   return (process.env.NOTICE_SENT_TOKEN || "").trim();
@@ -565,7 +565,7 @@ function recordTaskNotice(data, body, source) {
   const line = getLine(body.lineId);
   if (!line) throw new Error("搵唔到呢間舖");
   const rawTask = String(body.task || "").trim();
-  const task = rawTask === "收工前上相" ? "收工前盤庫" : rawTask;
+  const task = rawTask === "收工前上相" ? "收工前盤庫" : rawTask === "三點前上相" ? "三點前菜鳥上架相" : rawTask;
   if (!BOARD_TASKS.includes(task)) throw new Error("唔知呢項係邊個燈");
   const now = currentInstant(data);
   const date = zonedParts(now).date;

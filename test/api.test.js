@@ -168,6 +168,8 @@ test("closing uploads keep photoKind and stocktake photos for the boss lights", 
   const appJs = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
   assert.match(appJs, /收工前拼多多/);
   assert.match(appJs, /收工前盤庫/);
+  assert.match(appJs, /name: "三點前菜鳥上架相"/);
+  assert.doesNotMatch(appJs, /name: "三點前上相"/);
   assert.doesNotMatch(appJs, /name: "收工前上相"/);
   assert.match(appJs, /row\.photoKind === "pdd"/);
   assert.match(appJs, /row\.type === "stocktake"/);

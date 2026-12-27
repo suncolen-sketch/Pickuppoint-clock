@@ -182,7 +182,7 @@ function header() {
   if (alerts) badgeBits.push(`${alerts} 個警示`);
   const badge = badgeBits.length ? `<span class="badge">${badgeBits.join(" · ")}</span>` : "";
   const logout = session ? `<button class="tiny" data-action="logout">登出</button>` : "";
-  const preview = `<p class="ribbon">預覽畫面，未上線。燈跟已上載嘅相，X52 用嚟對。</p>`;
+  const preview = `<p class="ribbon">預覽畫面，未上線。每間舖都用同一套燈，三點前嗰盞叫三點前菜鳥上架相。</p>`;
   return `<header class="top"><div class="brand"><button data-action="go" data-view="${isShopSession() ? "shop" : "home"}"><h1>自提點打卡</h1>${sub}</button>${badge}${logout}</div>${preview}</header>`;
 }
 
@@ -630,7 +630,7 @@ function shopTasks(line) {
   return [
     { name: "營業時間更改", color: taskLight(hoursDone, hoursOverdue) },
     { name: "打卡", color: taskLight(clockedIn, clockInOverdue) },
-    { name: "三點前上相", color: taskLight(shelfDone, shelfOverdue) },
+    { name: "三點前菜鳥上架相", color: taskLight(shelfDone, shelfOverdue) },
     { name: "收工前拼多多", color: taskLight(pddDone, pddOverdue) },
     { name: "收工前盤庫", color: taskLight(stockDone, stockOverdue) },
     { name: "收工打卡", color: taskLight(officialOut, closeOutOverdue) },
@@ -640,6 +640,7 @@ function shopTasks(line) {
 function taskNotified(line, taskName) {
   const recorded = (line.taskNotices || {})[taskName];
   if (recorded && recorded.sent) return true;
+  if (taskName === "三點前菜鳥上架相" && line.taskNotices && line.taskNotices["三點前上相"] && line.taskNotices["三點前上相"].sent) return true;
   if (taskName === "收工前盤庫" && line.taskNotices && line.taskNotices["收工前上相"] && line.taskNotices["收工前上相"].sent) return true;
   return false;
 }
