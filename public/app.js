@@ -134,6 +134,9 @@ async function load() {
     if (ids.length === 1) shopId = ids[0];
     else if (shopId && !ids.includes(shopId)) shopId = null;
   }
+  if (punchResult && !successStillPresent()) {
+    punchResult = "";
+  }
   const sig = `${state.revision}|${state.clock.label}|${state.clock.mode}`;
   if (sig === lastSig && document.body.dataset.ready === "1") return;
   lastSig = sig;
@@ -151,6 +154,26 @@ async function post(path, body) {
   if (!response.ok || data.error) throw new Error(data.error || "動作失敗");
   if (data.state) state = data.state;
   return data;
+}
+
+function lineHistory(lineId) {
+  const line = findLine(lineId);
+  return (line && line.history) || [];
+}
+
+function successStillPresent() {
+  if (!punchResult || !shopId) return true;
+  const name = draft.name.trim();
+  const rows = lineHistory(shopId).filter((row) => !row.voided && (!name || row.staffName === name));
+  if (punchResult.startsWith("已上班打卡")) return rows.some((row) => row.type === "in");
+  if (punchResult.includes("落班") || punchResult.includes("交接")) {
+    return rows.some((row) => row.type === "out" || row.type === "handover");
+  }
+  return true;
+}
+
+function requireHistory(lineId, predicate, message) {
+  if (!lineHistory(lineId).some(predicate)) throw new Error(message);
 }
 
 function render() {
@@ -1011,7 +1034,8 @@ const actions = {
     const name = draft.name.trim();
     const rows = ((line && line.history) || []).filter((row) => row.type === "in" && !row.voided && row.staffName === name);
     const latest = rows[rows.length - 1];
-    punchResult = latest ? `已上班打卡。${arrivalText(arrivalFor(line, latest))}` : "已上班打卡";
+    if (!latest) throw new Error("伺服器未確認呢筆上班紀錄，未當作成功");
+    punchResult = `已上班打卡。${arrivalText(arrivalFor(line, latest))}`;
     toast = punchResult;
   },
   async "submit-out"(el) {
@@ -1024,7 +1048,13 @@ const actions = {
       kind,
       note: kind === "handover" ? draft.handoverNote : draft.note,
     });
+    requireHistory(
+      shopId,
+      (row) => !row.voided && row.staffName === draft.name.trim() && row.type === (kind === "handover" ? "handover" : "out"),
+      "伺服器未確認呢筆落班紀錄，未當作成功"
+    );
     toast = kind === "handover" ? "已記提早交接" : "已正式落班";
+    punchResult = toast;
   },
   async "submit-cainiao-shelf"() {
     if (!draft.cainiaoPhoto) throw new Error("菜鳥上架完成一定要有相");
@@ -1035,6 +1065,11 @@ const actions = {
       photoKind: "cainiao",
     });
     draft.cainiaoPhoto = "";
+    requireHistory(
+      shopId,
+      (row) => !row.voided && row.type === "delivery" && row.photoKind === "cainiao" && row.staffName === draft.name.trim(),
+      "伺服器未確認呢張菜鳥上架相，未當作成功"
+    );
     toast = "已上載菜鳥上架完成相片";
   },
   async "submit-pdd-shelf"() {
@@ -1046,6 +1081,11 @@ const actions = {
       photoKind: "pdd",
     });
     draft.pddPhoto = "";
+    requireHistory(
+      shopId,
+      (row) => !row.voided && row.type === "delivery" && row.photoKind === "pdd" && row.staffName === draft.name.trim(),
+      "伺服器未確認呢張拼多多上架相，未當作成功"
+    );
     toast = "已上載拼多多上架完成相片";
   },
   async "submit-stock-photo"() {
@@ -1056,6 +1096,11 @@ const actions = {
       photo: draft.stockPhoto,
     });
     draft.stockPhoto = "";
+    requireHistory(
+      shopId,
+      (row) => !row.voided && row.type === "stocktake" && row.staffName === draft.name.trim(),
+      "伺服器未確認呢張盤庫相，未當作成功"
+    );
     toast = "已上載菜鳥盤庫相";
   },
   async void(el) {
