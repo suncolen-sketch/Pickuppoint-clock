@@ -31,6 +31,17 @@ function resolveSchedule(line, dateStr) {
     });
   }
 
+  if (line.openFrom && dateStr < line.openFrom) {
+    return base(line, dateStr, {
+      kind: "closed",
+      open: null,
+      close: null,
+      lunch: null,
+      dayKind: "before-open",
+      detail: `${line.openFrom} 先開張，今日未開始營業。星期一至六 ${line.weekday.open}–${line.weekday.close}，星期日休息，公眾假期休息`,
+    });
+  }
+
   const weekday = zonedParts(hkNoon(dateStr)).weekday;
   // Sun 2026-12-26: treat R73 石蔭 as a normal Saturday today, not holiday rest.
   if (line.id === "r73" && dateStr === "2026-12-26") {

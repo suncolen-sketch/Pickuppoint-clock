@@ -61,6 +61,8 @@ async function createApp(options = {}) {
     credentialsFile: options.credentialsFile,
     authJson: options.authJson,
     authRequired: options.authRequired,
+    paktinPassword: options.paktinPassword,
+    baitianPassword: options.baitianPassword,
   });
   return { store, auth, dataDir };
 }
@@ -75,7 +77,13 @@ async function handle(app, req, res) {
     const session = await auth.readSession(parseCookies(req.headers.cookie).spc_session);
 
     if (req.method === "GET" && url.pathname === "/api/health") {
-      return json(res, 200, { ok: true });
+      const pakTin = getLine("paktin");
+      return json(res, 200, {
+        ok: true,
+        pakTinShop: pakTin
+          ? { id: pakTin.id, name: pakTin.name, username: "shop-paktin", group: pakTin.group }
+          : null,
+      });
     }
     if (req.method === "GET" && url.pathname === "/api/session") {
       return json(res, 200, { session: auth.publicSession(session) });
