@@ -296,3 +296,53 @@ test("shop photo uploads can proceed without a duty name, punches still require 
     await new Promise((resolve) => app.server.close(resolve));
   }
 });
+
+test("login and state stay available while photo checks run, and auto refresh is once a minute", async () => {
+  const appJs = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  const serverJs = fs.readFileSync(path.join(__dirname, "..", "src", "server.js"), "utf8");
+  assert.match(appJs, /setInterval\(\(\) => \{[\s\S]*load\(\)\.catch\(\(\) => \{\}\);\s*\}, 60000\);/);
+  assert.doesNotMatch(appJs, /\}, 4000\);/);
+  assert.doesNotMatch(serverJs, /spawnSync/);
+  assert.match(appJs, /await load\(\);/);
+  assert.match(appJs, /toast = "已登入"/);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pick-login-fast-"));
+  const app = await start({ port: 0, dataDir: dir });
+  try {
+    const creds = await loginOwner(app.port, dir);
+    const shop = creds.shops.find((row) => row.username === "shop-d69") || creds.shops[0];
+    await request(app.port, "POST", "/api/delivery", {
+      lineId: "d69",
+      photo: PNG,
+      photoKind: "cainiao",
+    });
+
+    const started = Date.now();
+    const [login, state] = await Promise.all([
+      fetch(`http://127.0.0.1:${app.port}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ portal: "shop", username: shop.username, password: shop.password }),
+      }).then(async (response) => ({ status: response.status, data: await response.json() })),
+      request(app.port, "GET", "/api/state"),
+    ]);
+    const elapsed = Date.now() - started;
+    assert.equal(login.status, 200);
+    assert.equal(login.data.session.role, "shop");
+    assert.equal(state.status, 200);
+    assert.ok(elapsed < 5000, `login and state took ${elapsed}ms`);
+    const d69 = state.data.lines.find((row) => row.id === "d69");
+    assert.equal(d69.history.some((row) => row.type === "delivery" && row.photo && !row.voided), true);
+
+    let ready = state.data;
+    for (let i = 0; i < 20 && ready.photoChecksPending; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      ready = (await request(app.port, "GET", "/api/state")).data;
+    }
+    const checked = ready.lines.find((row) => row.id === "d69").history.find((row) => row.type === "delivery" && row.photo && !row.voided && !row.demo);
+    assert.ok(checked);
+    assert.equal(!!(checked.shelfCheck && checked.shelfCheck.pending), false);
+  } finally {
+    await new Promise((resolve) => app.server.close(resolve));
+  }
+});
