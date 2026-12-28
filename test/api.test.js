@@ -223,3 +223,76 @@ test("closing uploads keep photoKind and stocktake photos for the boss lights", 
     await new Promise((resolve) => app.server.close(resolve));
   }
 });
+
+test("shop photo uploads can proceed without a duty name, punches still require one", async () => {
+  const appJs = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(appJs, /data-action="submit-in" \$\{named \? "" : "disabled"\}/);
+  assert.doesNotMatch(appJs, /要先填今日當值姓名/);
+  assert.doesNotMatch(appJs, /pick-cainiao-shelf" \$\{named/);
+  assert.doesNotMatch(appJs, /pick-pdd-shelf" \$\{named/);
+  assert.doesNotMatch(appJs, /pick-stock-photo" \$\{named/);
+  assert.match(appJs, /querySelectorAll\('\[data-action="submit-in"\]'\)/);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pick-photo-name-"));
+  const app = await start({ port: 0, dataDir: dir });
+  try {
+    await loginOwner(app.port, dir);
+    const missingIn = await request(app.port, "POST", "/api/clock-in", { lineId: "d69" });
+    assert.equal(missingIn.status, 400);
+    assert.match(missingIn.data.error, /要填今日當值姓名/);
+
+    const missingOut = await request(app.port, "POST", "/api/clock-out", { lineId: "d69", kind: "out" });
+    assert.equal(missingOut.status, 400);
+    assert.match(missingOut.data.error, /要填今日當值姓名/);
+
+    let response = await request(app.port, "POST", "/api/delivery", {
+      lineId: "d69",
+      photo: PNG,
+      photoKind: "cainiao",
+    });
+    assert.equal(response.status, 200);
+    let d69 = response.data.state.lines.find((row) => row.id === "d69");
+    const unnamedCainiao = d69.history.find((row) => row.type === "delivery" && row.photoKind === "cainiao" && !row.voided && !row.demo);
+    assert.ok(unnamedCainiao);
+    assert.equal(unnamedCainiao.staffName, null);
+    assert.match(unnamedCainiao.photo, /^\/photos\//);
+
+    response = await request(app.port, "POST", "/api/delivery", {
+      lineId: "d69",
+      staffName: "   ",
+      photo: PNG,
+      photoKind: "pdd",
+    });
+    assert.equal(response.status, 200);
+    d69 = response.data.state.lines.find((row) => row.id === "d69");
+    const unnamedPdd = d69.history.find((row) => row.type === "delivery" && row.photoKind === "pdd" && !row.voided && !row.demo);
+    assert.ok(unnamedPdd);
+    assert.equal(unnamedPdd.staffName, null);
+
+    response = await request(app.port, "POST", "/api/stock-photo", {
+      lineId: "d69",
+      photo: PNG,
+    });
+    assert.equal(response.status, 200);
+    d69 = response.data.state.lines.find((row) => row.id === "d69");
+    const unnamedStock = d69.history.find((row) => row.type === "stocktake" && !row.voided && !row.demo);
+    assert.ok(unnamedStock);
+    assert.equal(unnamedStock.staffName, null);
+    assert.match(unnamedStock.photo, /^\/photos\//);
+
+    response = await request(app.port, "POST", "/api/delivery", {
+      lineId: "d69",
+      staffName: "有名同事",
+      photo: PNG,
+      photoKind: "cainiao",
+    });
+    assert.equal(response.status, 200);
+    d69 = response.data.state.lines.find((row) => row.id === "d69");
+    assert.equal(
+      d69.history.some((row) => row.type === "delivery" && row.photoKind === "cainiao" && row.staffName === "有名同事" && !row.voided),
+      true
+    );
+  } finally {
+    await new Promise((resolve) => app.server.close(resolve));
+  }
+});

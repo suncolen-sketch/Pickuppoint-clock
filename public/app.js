@@ -319,8 +319,8 @@ function shopForm(line, person) {
     <label class="field">提早交接備註<input data-bind="handover" value="${esc(draft.handoverNote)}" placeholder="交俾邊個，可留空"></label>
     <div class="split"><button class="ghost" data-action="submit-out" data-kind="out">正式落班</button><button class="warn" data-action="submit-out" data-kind="handover">提早交接</button></div>
     <p class="hint">提早交接唔算正式收工。收工遲過 ${esc(line.schedule.close || "關門")} 唔當遲到。</p>
-    ${deliveryForm(named)}
-    ${stockPhotoForm(named)}`;
+    ${deliveryForm()}
+    ${stockPhotoForm()}`;
 }
 
 function personSummary(person) {
@@ -337,15 +337,15 @@ function personSummary(person) {
 }
 
 
-function photoSlot(named, options) {
+function photoSlot(options) {
   const preview = draft[options.draftKey]
-    ? `<img class="preview" alt="${esc(options.previewAlt)}" src="${esc(draft[options.draftKey])}"><p class="hint">相已經揀好。撳下面確定掣先會上載。</p><div class="confirm-stack"><button class="primary" data-action="${esc(options.submitAction)}" ${named ? "" : "disabled"}>${esc(options.confirmLabel)}</button><button class="ghost" data-action="${esc(options.clearAction)}">再揀一張</button></div>`
-    : `<button class="ghost upload-btn" data-action="${esc(options.pickAction)}" ${named ? "" : "disabled"}>${esc(options.pickLabel)}</button>`;
+    ? `<img class="preview" alt="${esc(options.previewAlt)}" src="${esc(draft[options.draftKey])}"><p class="hint">相已經揀好。撳下面確定掣先會上載。</p><div class="confirm-stack"><button class="primary" data-action="${esc(options.submitAction)}">${esc(options.confirmLabel)}</button><button class="ghost" data-action="${esc(options.clearAction)}">再揀一張</button></div>`
+    : `<button class="ghost upload-btn" data-action="${esc(options.pickAction)}">${esc(options.pickLabel)}</button>`;
   return `<div class="upload-card">${preview}</div>`;
 }
 
-function deliveryForm(named) {
-  return `<p class="kicker shelf-done">上架完成相片</p><p class="hint">要先填今日當值姓名。撳上載之後揀相，再撳完成或者 OK，就會見到確定掣。</p><div class="upload-stack">${photoSlot(named, {
+function deliveryForm() {
+  return `<p class="kicker shelf-done">上架完成相片</p><p class="hint">撳上載之後揀相，再撳完成或者 OK，就會見到確定掣。今日當值姓名可以留空。</p><div class="upload-stack">${photoSlot({
     draftKey: "cainiaoPhoto",
     pickAction: "pick-cainiao-shelf",
     pickLabel: "上載菜鳥上架完成相片",
@@ -353,7 +353,7 @@ function deliveryForm(named) {
     submitAction: "submit-cainiao-shelf",
     confirmLabel: "確定上載菜鳥上架完成相片",
     clearAction: "clear-cainiao-shelf",
-  })}${photoSlot(named, {
+  })}${photoSlot({
     draftKey: "pddPhoto",
     pickAction: "pick-pdd-shelf",
     pickLabel: "上載拼多多上架完成相片",
@@ -364,8 +364,8 @@ function deliveryForm(named) {
   })}</div>`;
 }
 
-function stockPhotoForm(named) {
-  return `<p class="kicker">收工前菜鳥入庫盤庫相</p><p class="hint">關門前 25 分鐘要交一張菜鳥入庫盤庫相，相入面要見到盤庫率，95% 或以上先達標。呢張唔使拼多多相。要先填今日當值姓名。揀完相撳完成或者 OK，就會見到確定掣。</p>${photoSlot(named, {
+function stockPhotoForm() {
+  return `<p class="kicker">收工前菜鳥入庫盤庫相</p><p class="hint">關門前 25 分鐘要交一張菜鳥入庫盤庫相，相入面要見到盤庫率，95% 或以上先達標。呢張唔使拼多多相。揀完相撳完成或者 OK，就會見到確定掣。今日當值姓名可以留空。</p>${photoSlot({
     draftKey: "stockPhoto",
     pickAction: "pick-stock-photo",
     pickLabel: "上載菜鳥盤庫相",
@@ -859,7 +859,7 @@ document.addEventListener("input", (event) => {
   if (bind === "name") {
     draft.name = el.value;
     const ready = !!draft.name.trim();
-    document.querySelectorAll('[data-action="submit-in"], [data-action="pick-cainiao-shelf"], [data-action="pick-pdd-shelf"], [data-action="pick-stock-photo"], [data-action="submit-cainiao-shelf"], [data-action="submit-pdd-shelf"], [data-action="submit-stock-photo"]').forEach((btn) => {
+    document.querySelectorAll('[data-action="submit-in"]').forEach((btn) => {
       btn.disabled = !ready;
     });
   }
@@ -1067,7 +1067,7 @@ const actions = {
     draft.cainiaoPhoto = "";
     requireHistory(
       shopId,
-      (row) => !row.voided && row.type === "delivery" && row.photoKind === "cainiao" && row.staffName === draft.name.trim(),
+      (row) => !row.voided && row.type === "delivery" && row.photoKind === "cainiao" && (row.staffName || "") === draft.name.trim(),
       "伺服器未確認呢張菜鳥上架相，未當作成功"
     );
     toast = "已上載菜鳥上架完成相片";
@@ -1083,7 +1083,7 @@ const actions = {
     draft.pddPhoto = "";
     requireHistory(
       shopId,
-      (row) => !row.voided && row.type === "delivery" && row.photoKind === "pdd" && row.staffName === draft.name.trim(),
+      (row) => !row.voided && row.type === "delivery" && row.photoKind === "pdd" && (row.staffName || "") === draft.name.trim(),
       "伺服器未確認呢張拼多多上架相，未當作成功"
     );
     toast = "已上載拼多多上架完成相片";
@@ -1098,7 +1098,7 @@ const actions = {
     draft.stockPhoto = "";
     requireHistory(
       shopId,
-      (row) => !row.voided && row.type === "stocktake" && row.staffName === draft.name.trim(),
+      (row) => !row.voided && row.type === "stocktake" && (row.staffName || "") === draft.name.trim(),
       "伺服器未確認呢張盤庫相，未當作成功"
     );
     toast = "已上載菜鳥盤庫相";
