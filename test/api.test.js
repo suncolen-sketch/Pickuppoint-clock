@@ -305,6 +305,18 @@ test("login and state stay available while photo checks run, and auto refresh is
   assert.doesNotMatch(serverJs, /spawnSync/);
   assert.match(appJs, /await load\(\);/);
   assert.match(appJs, /toast = "已登入"/);
+  assert.match(appJs, /READ_TIMEOUT_MS = 5000/);
+  assert.match(appJs, /READ_IMMEDIATE_RETRIES = 3/);
+  assert.match(appJs, /READ_SLOW_RETRY_MS = 8000/);
+  assert.match(appJs, /controller\.abort\(\)/);
+  assert.match(appJs, /讀資料較慢，稍後再試/);
+  assert.match(appJs, /readJson\("\/api\/session"\)/);
+  assert.match(appJs, /readJson\("\/api\/state"\)/);
+  assert.doesNotMatch(appJs, /readJson\("\/api\/clock-in"\)/);
+  assert.doesNotMatch(appJs, /readJson\("\/api\/clock-out"\)/);
+  assert.doesNotMatch(appJs, /readJson\("\/api\/delivery"\)/);
+  assert.doesNotMatch(appJs, /readJson\("\/api\/stock-photo"\)/);
+  assert.match(appJs, /async function post\(path, body\) \{\n  const response = await fetch\(path, \{/);
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pick-login-fast-"));
   const app = await start({ port: 0, dataDir: dir });
