@@ -734,7 +734,7 @@ async function addClockIn(storeApi, data, body) {
 
 async function addDelivery(storeApi, data, body) {
   const line = mustActiveLine(body.lineId);
-  const name = cleanName(body.staffName);
+  const name = optionalName(body.staffName);
   if (!body.photo) throw new Error("上架完成一定要有相");
   const saved = await savePhoto(storeApi, body.photo);
   const now = currentInstant(data);
@@ -759,7 +759,7 @@ async function addDelivery(storeApi, data, body) {
 
 async function addStockPhoto(storeApi, data, body) {
   const line = mustActiveLine(body.lineId);
-  const name = cleanName(body.staffName);
+  const name = optionalName(body.staffName);
   if (!body.photo) throw new Error("菜鳥盤庫相一定要有相");
   const saved = await savePhoto(storeApi, body.photo);
   const now = currentInstant(data);
@@ -989,6 +989,13 @@ function mustActiveLine(id) {
 function cleanName(value) {
   const name = String(value || "").trim();
   if (!name) throw new Error("要填今日當值姓名");
+  if (name.length > 30) throw new Error("姓名太長");
+  return name;
+}
+
+function optionalName(value) {
+  const name = String(value || "").trim();
+  if (!name) return null;
   if (name.length > 30) throw new Error("姓名太長");
   return name;
 }
