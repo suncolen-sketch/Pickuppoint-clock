@@ -102,30 +102,89 @@ function isOwnerSession() {
 }
 
 let lastSig = "";
+const READ_TIMEOUT_MS = 5000;
+const READ_IMMEDIATE_RETRIES = 3;
+const READ_SLOW_RETRY_MS = 8000;
+let loadSeq = 0;
+let slowLoadTimer = 0;
+
+async function readJson(path) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
+  try {
+    const response = await fetch(path, { signal: controller.signal, cache: "no-store" });
+    const text = await response.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      throw new Error("讀資料失敗");
+    }
+    return { response, data };
+  } catch (error) {
+    if (error && error.name === "AbortError") throw new Error("讀資料逾時");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function withImmediateRetries(fn) {
+  let lastError = null;
+  for (let attempt = 0; attempt <= READ_IMMEDIATE_RETRIES; attempt += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+function scheduleSlowLoadRetry() {
+  if (slowLoadTimer) return;
+  slowLoadTimer = setTimeout(() => {
+    slowLoadTimer = 0;
+    load().catch(() => {});
+  }, READ_SLOW_RETRY_MS);
+}
+
+function clearSlowLoadRetry() {
+  if (!slowLoadTimer) return;
+  clearTimeout(slowLoadTimer);
+  slowLoadTimer = 0;
+}
+
 async function loadSession() {
-  const response = await fetch("/api/session");
-  const data = await response.json();
+  const { response, data } = await readJson("/api/session");
+  if (!response.ok || !data) throw new Error((data && data.error) || "讀唔到登入狀態");
   session = data.session && data.session.role ? data.session : null;
   authReady = true;
 }
 
-async function load() {
-  await loadSession();
+async function loadOnce(seq) {
+  await withImmediateRetries(() => loadSession());
+  if (seq !== loadSeq) return;
   if (!session || (isOwnerPortal() && session.role !== "owner")) {
     state = null;
     document.body.dataset.ready = "1";
     render();
     return;
   }
-  const response = await fetch("/api/state");
-  const data = await response.json();
-  if (response.status === 401) {
+  const loaded = await withImmediateRetries(async () => {
+    const { response, data } = await readJson("/api/state");
+    if (response.status === 401) return { unauthorized: true };
+    if (!response.ok || !data || data.error) throw new Error((data && data.error) || "讀唔到試用資料");
+    return { data };
+  });
+  if (seq !== loadSeq) return;
+  if (loaded.unauthorized) {
     session = null;
     state = null;
     render();
     return;
   }
-  if (!response.ok || data.error) throw new Error(data.error || "讀唔到試用資料");
+  const data = loaded.data;
   state = data;
   if (data.session) session = data.session;
   if (isShopSession()) {
@@ -146,6 +205,24 @@ async function load() {
   document.body.dataset.ready = "1";
   render();
   schedulePhotoCheckFollowup();
+}
+
+async function load() {
+  const seq = ++loadSeq;
+  try {
+    await loadOnce(seq);
+    if (seq === loadSeq) {
+      clearSlowLoadRetry();
+      if (errorMsg === "讀資料較慢，稍後再試") errorMsg = "";
+    }
+  } catch (error) {
+    if (seq !== loadSeq) return;
+    errorMsg = "讀資料較慢，稍後再試";
+    authReady = true;
+    render();
+    scheduleSlowLoadRetry();
+    throw error;
+  }
 }
 
 let photoCheckFollowups = 0;
@@ -232,7 +309,7 @@ function header() {
 }
 
 function body() {
-  if (!state) return `<div class="pad"><p>載入緊…</p></div>`;
+  if (!state) return `<div class="pad"><p>${errorMsg ? esc(errorMsg) : "載入緊…"}</p></div>`;
   if (isShopSession()) return shopId ? shopDetail() : shopList();
   if (view === "board") return `${clockBar()}${board()}`;
   if (view === "shop") return `${clockBar(true)}${shopId ? shopDetail() : shopList()}`;
@@ -965,7 +1042,7 @@ const actions = {
     try {
       await load();
     } catch (error) {
-      errorMsg = error.message || "已登入，但讀資料較慢";
+      errorMsg = "讀資料較慢，稍後再試";
     }
     toast = "已登入";
   },
@@ -1308,8 +1385,8 @@ window.addEventListener("hashchange", () => {
   bootHash();
   render();
 });
-load().catch((error) => {
-  errorMsg = error.message;
+load().catch(() => {
+  errorMsg = "讀資料較慢，稍後再試";
   render();
 });
 setInterval(() => {
