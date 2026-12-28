@@ -137,11 +137,34 @@ async function load() {
   if (punchResult && !successStillPresent()) {
     punchResult = "";
   }
-  const sig = `${state.revision}|${state.clock.label}|${state.clock.mode}`;
-  if (sig === lastSig && document.body.dataset.ready === "1") return;
+  const sig = `${state.revision}|${state.clock.label}|${state.clock.mode}|${state.photoChecksPending ? "pending" : "ready"}`;
+  if (sig === lastSig && document.body.dataset.ready === "1") {
+    schedulePhotoCheckFollowup();
+    return;
+  }
   lastSig = sig;
   document.body.dataset.ready = "1";
   render();
+  schedulePhotoCheckFollowup();
+}
+
+let photoCheckFollowups = 0;
+let photoCheckTimer = 0;
+function schedulePhotoCheckFollowup() {
+  if (!state || !state.photoChecksPending) {
+    photoCheckFollowups = 0;
+    return;
+  }
+  if (photoCheckFollowups >= 6 || photoCheckTimer) return;
+  photoCheckTimer = setTimeout(() => {
+    photoCheckTimer = 0;
+    if (document.hidden || typing() || busy || draft.viewer || pickerOpen) {
+      schedulePhotoCheckFollowup();
+      return;
+    }
+    photoCheckFollowups += 1;
+    load().catch(() => {});
+  }, 2000);
 }
 
 async function post(path, body) {
@@ -415,10 +438,12 @@ function shelfVerdict(line) {
   const photos = shelfPhotos(line);
   const material = photos.find((row) => row.shelfCheck && row.shelfCheck.kind === "material" && row.shelfCheck.ok);
   const pdd = photos.find((row) => row.shelfCheck && row.shelfCheck.kind === "pdd" && row.shelfCheck.ok);
+  const pending = photos.some((row) => row.shelfCheck && row.shelfCheck.pending);
   const gaps = [];
+  if (pending && (!material || !pdd)) gaps.push("核對緊");
   if (!material) gaps.push("菜鳥中間未見今日入庫數字");
   if (!pdd) gaps.push("拼多多相右手邊未見入庫量數字");
-  return { photos, material, pdd, complete: !!material && !!pdd, gaps };
+  return { photos, material, pdd, pending, complete: !!material && !!pdd, gaps };
 }
 
 function shelfReview(lines) {
@@ -437,6 +462,7 @@ function shelfReview(lines) {
     let status = "";
     if (closed) status = "今日休息，唔使交上架相";
     else if (verdict.complete) status = "已交齊，菜鳥中間有今日入庫數字，拼多多右手邊有入庫量數字";
+    else if (verdict.pending) status = `核對緊，${verdict.gaps.join("；")}`;
     else status = `未交齊，${verdict.gaps.join("；")}`;
     const imgs = verdict.photos.map((row) => {
       const check = row.shelfCheck || {};
@@ -472,8 +498,8 @@ function closingReview(lines) {
   const skipped = scoped.filter((line) => !line.closingCheck || !line.closingCheck.applies);
   const dueLines = applicable.filter((line) => line.closingCheck.due);
   const notDueLines = applicable.filter((line) => !line.closingCheck.due);
-  const failedDue = dueLines.filter((line) => !line.closingCheck.pass);
-  const previewMissing = notDueLines.filter((line) => !line.closingCheck.pass);
+  const failedDue = dueLines.filter((line) => !line.closingCheck.pass && !line.closingCheck.pending);
+  const previewMissing = notDueLines.filter((line) => !line.closingCheck.pass && !line.closingCheck.pending);
   const single = scoped.length === 1;
 
   const item = (line) => {
@@ -517,6 +543,7 @@ function closingReview(lines) {
     if (!c.applies) status = c.reason || "今日唔使交菜鳥盤庫相";
     else if (c.pass && !c.due) status = `未到 ${c.checkAt}，未開始判斷。預覽：已見盤庫率 ${c.rate}%，到時會當達標`;
     else if (c.pass) status = `達標，盤庫率 ${c.rate}%`;
+    else if (c.pending) status = "核對緊";
     else if (!c.due) status = `未到 ${c.checkAt}，未開始判斷。預覽：${c.gap}`;
     else status = `未達標，${c.gap}`;
     const when = c.applies ? `關門 ${c.close}，${c.checkAt} 開始核` : "";
@@ -927,7 +954,19 @@ const actions = {
     draft.loginPass = "";
     session = data.session;
     lastSig = "";
-    await load();
+    authReady = true;
+    if (isShopSession()) {
+      view = "shop";
+      const ids = session.lineIds || [];
+      if (ids.length === 1) shopId = ids[0];
+      else if (shopId && !ids.includes(shopId)) shopId = null;
+    }
+    render();
+    try {
+      await load();
+    } catch (error) {
+      errorMsg = error.message || "已登入，但讀資料較慢";
+    }
     toast = "已登入";
   },
   async logout() {
@@ -1276,5 +1315,5 @@ load().catch((error) => {
 setInterval(() => {
   if (document.hidden || typing() || busy || draft.viewer || pickerOpen) return;
   load().catch(() => {});
-}, 4000);
+}, 60000);
 

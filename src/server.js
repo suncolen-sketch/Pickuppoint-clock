@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const { randomUUID } = require("crypto");
+const { spawn } = require("child_process");
 const { LINES, getLine, lineTitle } = require("./lines");
 const { evaluate } = require("./evaluate");
 const { createStore } = require("./store");
@@ -397,82 +398,170 @@ async function ensureClockDay(store) {
 
 
 const shelfCheckCache = new Map();
+const stockCheckCache = new Map();
+const PENDING_SHELF = { pending: true, kind: null, ok: false, value: null, reason: "核對緊" };
+const PENDING_STOCK = { pending: true, showsRate: false, rate: null, reason: "核對緊" };
+const MISSING_SHELF = { kind: null, ok: false, value: null, reason: "相片檔案唔見" };
+const MISSING_STOCK = { showsRate: false, rate: null, reason: "相片檔案唔見" };
 
-function annotateShelfChecks(store, view) {
-  const jobs = [];
-  const rows = [];
-  for (const line of view.lines || []) {
-    for (const row of line.history || []) {
-      if (row.type !== "delivery" || !row.photo || row.voided) continue;
-      const name = path.basename(row.photo);
-      const file = path.join(store.photoDir, name);
-      if (!file.startsWith(store.photoDir) || !fs.existsSync(file)) {
-        row.shelfCheck = { kind: null, ok: false, value: null, reason: "相片檔案唔見" };
-        continue;
-      }
-      const key = file + ":" + fs.statSync(file).mtimeMs;
-      if (shelfCheckCache.has(key)) {
-        row.shelfCheck = shelfCheckCache.get(key);
-        continue;
-      }
-      jobs.push(file);
-      rows.push({ row, key, file });
+let photoCheckRunning = null;
+let photoCheckQueued = false;
+
+function photoFile(store, photoPath) {
+  const name = path.basename(String(photoPath || ""));
+  const file = path.join(store.photoDir, name);
+  if (!name || !file.startsWith(store.photoDir)) return { name, file, exists: false, key: "" };
+  if (!fs.existsSync(file)) return { name, file, exists: false, key: "" };
+  return { name, file, exists: true, key: `${file}:${fs.statSync(file).mtimeMs}` };
+}
+
+function eachHistoryPhoto(view, visit) {
+  for (const group of [view.lines, view.paused, view.unknown]) {
+    for (const line of group || []) {
+      for (const row of line.history || []) visit(line, row);
     }
-  }
-  if (!jobs.length) return;
-  const script = path.join(__dirname, "shelf_ocr.py");
-  const ran = require("child_process").spawnSync("python3", [script, ...jobs], { encoding: "utf8", timeout: 30000 });
-  let parsed = [];
-  try { parsed = JSON.parse(ran.stdout || "[]"); } catch { parsed = []; }
-  const byPath = new Map(parsed.map((item) => [item.path, item]));
-  for (const item of rows) {
-    const found = byPath.get(item.file) || { kind: null, ok: false, value: null, reason: "未能核對相片" };
-    const check = { kind: found.kind, ok: !!found.ok, value: found.value || null, reason: found.reason || "" };
-    shelfCheckCache.set(item.key, check);
-    item.row.shelfCheck = check;
   }
 }
 
-const stockCheckCache = new Map();
+function applyCachedShelfChecks(store, view) {
+  let pending = false;
+  eachHistoryPhoto(view, (_line, row) => {
+    if (row.type !== "delivery" || !row.photo || row.voided) return;
+    const info = photoFile(store, row.photo);
+    if (!info.exists) {
+      const missing = shelfCheckCache.get(`missing:${info.name}`);
+      if (missing) {
+        row.shelfCheck = missing;
+        return;
+      }
+      row.shelfCheck = { ...PENDING_SHELF };
+      pending = true;
+      return;
+    }
+    if (shelfCheckCache.has(info.key)) {
+      row.shelfCheck = shelfCheckCache.get(info.key);
+      return;
+    }
+    row.shelfCheck = { ...PENDING_SHELF };
+    pending = true;
+  });
+  return pending;
+}
 
-function annotateStockChecks(store, view) {
-  const jobs = [];
-  const rows = [];
-  for (const line of view.lines || []) {
-    for (const row of line.history || []) {
-      if ((row.type !== "delivery" && row.type !== "stocktake") || !row.photo || row.voided || row.demo) continue;
-      const name = path.basename(row.photo);
-      const file = path.join(store.photoDir, name);
-      if (!file.startsWith(store.photoDir) || !fs.existsSync(file)) {
-        row.stockCheck = { showsRate: false, rate: null, reason: "相片檔案唔見" };
-        continue;
+function applyCachedStockChecks(store, view) {
+  let pending = false;
+  eachHistoryPhoto(view, (_line, row) => {
+    if ((row.type !== "delivery" && row.type !== "stocktake") || !row.photo || row.voided || row.demo) return;
+    const info = photoFile(store, row.photo);
+    if (!info.exists) {
+      const missing = stockCheckCache.get(`missing:${info.name}`);
+      if (missing) {
+        row.stockCheck = missing;
+        return;
       }
-      const key = file + ":" + fs.statSync(file).mtimeMs;
-      if (stockCheckCache.has(key)) {
-        row.stockCheck = stockCheckCache.get(key);
-        continue;
+      row.stockCheck = { ...PENDING_STOCK };
+      pending = true;
+      return;
+    }
+    if (stockCheckCache.has(info.key)) {
+      row.stockCheck = stockCheckCache.get(info.key);
+      return;
+    }
+    row.stockCheck = { ...PENDING_STOCK };
+    pending = true;
+  });
+  return pending;
+}
+
+function runPythonJson(script, files, timeoutMs) {
+  return new Promise((resolve) => {
+    if (!files.length) {
+      resolve([]);
+      return;
+    }
+    const child = spawn("python3", [script, ...files], { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve([]);
+    });
+    child.on("close", () => {
+      clearTimeout(timer);
+      try {
+        resolve(JSON.parse(stdout || "[]"));
+      } catch {
+        resolve([]);
       }
-      if (!jobs.includes(file)) jobs.push(file);
-      rows.push({ row, key, file });
+    });
+  });
+}
+
+function schedulePhotoChecks(store) {
+  if (photoCheckRunning) {
+    photoCheckQueued = true;
+    return photoCheckRunning;
+  }
+  photoCheckRunning = runPhotoChecks(store)
+    .catch((error) => {
+      console.error("photo check failed", error && error.message ? error.message : error);
+    })
+    .finally(() => {
+      photoCheckRunning = null;
+      if (photoCheckQueued) {
+        photoCheckQueued = false;
+        schedulePhotoChecks(store);
+      }
+    });
+  return photoCheckRunning;
+}
+
+async function runPhotoChecks(store) {
+  const data = await store.read();
+  if (store.hydratePhotos) await store.hydratePhotos(data);
+  const shelfJobs = [];
+  const stockJobs = [];
+  for (const row of data.records || []) {
+    if (!row.photo || row.voided) continue;
+    const info = photoFile(store, row.photo);
+    if (row.type === "delivery") {
+      if (!info.exists) shelfCheckCache.set(`missing:${info.name}`, MISSING_SHELF);
+      else if (!shelfCheckCache.has(info.key) && !shelfJobs.includes(info.file)) shelfJobs.push(info.file);
+    }
+    if ((row.type === "delivery" || row.type === "stocktake") && !row.demo) {
+      if (!info.exists) stockCheckCache.set(`missing:${info.name}`, MISSING_STOCK);
+      else if (!stockCheckCache.has(info.key) && !stockJobs.includes(info.file)) stockJobs.push(info.file);
     }
   }
-  if (jobs.length) {
-    const script = path.join(__dirname, "stock_ocr.py");
-    const ran = require("child_process").spawnSync("python3", [script, ...jobs], { encoding: "utf8", timeout: 120000 });
-    let parsed = [];
-    try { parsed = JSON.parse(ran.stdout || "[]"); } catch { parsed = []; }
+  if (shelfJobs.length) {
+    const parsed = await runPythonJson(path.join(__dirname, "shelf_ocr.py"), shelfJobs, 30000);
     const byPath = new Map(parsed.map((item) => [item.path, item]));
-    for (const item of rows) {
-      const found = byPath.get(item.file) || { showsRate: false, rate: null, reason: "未能核對相片" };
-      const check = {
+    for (const file of shelfJobs) {
+      if (!fs.existsSync(file)) continue;
+      const found = byPath.get(file) || { kind: null, ok: false, value: null, reason: "未能核對相片" };
+      const key = `${file}:${fs.statSync(file).mtimeMs}`;
+      shelfCheckCache.set(key, { kind: found.kind, ok: !!found.ok, value: found.value || null, reason: found.reason || "" });
+    }
+  }
+  if (stockJobs.length) {
+    const parsed = await runPythonJson(path.join(__dirname, "stock_ocr.py"), stockJobs, 120000);
+    const byPath = new Map(parsed.map((item) => [item.path, item]));
+    for (const file of stockJobs) {
+      if (!fs.existsSync(file)) continue;
+      const found = byPath.get(file) || { showsRate: false, rate: null, reason: "未能核對相片" };
+      const key = `${file}:${fs.statSync(file).mtimeMs}`;
+      stockCheckCache.set(key, {
         showsRate: !!found.showsRate,
         rate: typeof found.rate === "number" ? found.rate : null,
         reason: found.reason || "",
-      };
-      stockCheckCache.set(item.key, check);
+      });
     }
   }
-  for (const item of rows) item.row.stockCheck = stockCheckCache.get(item.key);
 }
 
 const STOCK_PASS_RATE = 95;
@@ -510,16 +599,20 @@ function closingCheckFor(line, nowTime) {
     if (row.voided || row.demo || !row.photo) continue;
     const check = row.stockCheck || { showsRate: false, rate: null, reason: "未核對" };
     if (row.type === "stocktake") {
-      photos.push({ id: row.id, photo: row.photo, time: row.time, source: "菜鳥盤庫相", showsRate: !!check.showsRate, rate: check.rate, reason: check.reason });
+      photos.push({ id: row.id, photo: row.photo, time: row.time, source: "菜鳥盤庫相", showsRate: !!check.showsRate, rate: check.rate, reason: check.reason, pending: !!check.pending });
     } else if (row.type === "delivery" && check.showsRate) {
-      photos.push({ id: row.id, photo: row.photo, time: row.time, source: "上架完成相，相入面有盤庫率", showsRate: true, rate: check.rate, reason: check.reason });
+      photos.push({ id: row.id, photo: row.photo, time: row.time, source: "上架完成相，相入面有盤庫率", showsRate: true, rate: check.rate, reason: check.reason, pending: !!check.pending });
+    } else if (row.type === "delivery" && check.pending) {
+      photos.push({ id: row.id, photo: row.photo, time: row.time, source: "上架完成相", showsRate: false, rate: null, reason: check.reason, pending: true });
     }
   }
   const readable = photos.filter((p) => typeof p.rate === "number");
   const best = readable.length ? readable.reduce((a, b) => (b.rate > a.rate ? b : a)) : null;
   const pass = !!best && best.rate >= STOCK_PASS_RATE;
+  const pending = !pass && photos.some((photo) => photo.pending);
   let gap = "";
-  if (!photos.length) gap = "未見菜鳥入庫盤庫相";
+  if (pending) gap = "核對緊";
+  else if (!photos.length) gap = "未見菜鳥入庫盤庫相";
   else if (!best) gap = "有菜鳥盤庫相，但讀唔到盤庫率";
   else if (!pass) gap = `盤庫率 ${best.rate}% ，低過 95%`;
 
@@ -530,13 +623,14 @@ function closingCheckFor(line, nowTime) {
     warnBy,
     due,
     afterClose,
-    status: pass ? "pass" : due ? "fail" : "not-due",
+    status: pass ? "pass" : pending ? "pending" : due ? "fail" : "not-due",
     pass,
+    pending,
     rate: best ? best.rate : null,
     gap,
     photos,
     needsPinduoduo: false,
-    preparedRecipients: pass ? [] : afterClose ? STOCK_RECIPIENTS_AFTER_CLOSE.slice() : STOCK_RECIPIENTS_BEFORE_CLOSE.slice(),
+    preparedRecipients: pass || pending ? [] : afterClose ? STOCK_RECIPIENTS_AFTER_CLOSE.slice() : STOCK_RECIPIENTS_BEFORE_CLOSE.slice(),
     sent: false,
   };
 }
@@ -628,11 +722,12 @@ function attachClosingChecks(view) {
 
 async function buildState(store) {
   const data = await store.read();
-  if (store.hydratePhotos) await store.hydratePhotos(data);
   const now = currentInstant(data);
   const view = evaluate(data, now);
-  annotateShelfChecks(store, view);
-  annotateStockChecks(store, view);
+  const shelfPending = applyCachedShelfChecks(store, view);
+  const stockPending = applyCachedStockChecks(store, view);
+  const photoChecksPending = shelfPending || stockPending;
+  if (photoChecksPending) schedulePhotoChecks(store);
   attachClosingChecks(view);
   await attachTaskNotices(store, view);
   for (const line of [...(view.lines || []), ...(view.paused || []), ...(view.unknown || [])]) {
@@ -641,6 +736,7 @@ async function buildState(store) {
   return {
     revision: data.revision,
     trial: true,
+    photoChecksPending,
     persistence: persist.enabled() ? "shared-database" : "server-json",
     clock: {
       mode: data.clock.mode,
